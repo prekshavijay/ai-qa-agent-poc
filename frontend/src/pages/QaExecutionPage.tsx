@@ -11,10 +11,13 @@ import { SectionCard } from '../components/ui/SectionCard'
 import { fetchApprovedTestCases } from '../services/testCaseManagement'
 import {
   ApiRequestError,
+  artifactDownloadUrl,
   createExecutionRun,
+  executeAutomatedRun,
   fetchExecutionHealth,
   fetchExecutionRun,
   fetchExecutionRuns,
+  fetchResultArtifacts,
   recordExecutionResult,
 } from '../services/qaExecution'
 import type { ManagedTestCase } from '../types/testCaseManagement'
@@ -128,6 +131,8 @@ export function QaExecutionPage() {
     evidence: '',
   })
   const [recordBusy, setRecordBusy] = useState(false)
+  const [executeBusy, setExecuteBusy] = useState(false)
+  const [artifacts, setArtifacts] = useState<string[]>([])
 
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
@@ -221,9 +226,48 @@ export function QaExecutionPage() {
     }
   }, [selectedResult])
 
+  useEffect(() => {
+    if (!detail || !selectedResult) {
+      setArtifacts([])
+      return
+    }
+    const names = selectedResult.evidence?.artifacts
+    if (Array.isArray(names) && names.every((item) => typeof item === 'string')) {
+      setArtifacts(names as string[])
+      return
+    }
+    let cancelled = false
+    fetchResultArtifacts(detail.run_id, selectedResult.test_case_id)
+      .then((data) => {
+        if (!cancelled) {
+          setArtifacts(data.artifacts)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setArtifacts([])
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [detail, selectedResult])
+
   const storyReady = createStoryId.trim() !== '' && createStoryId.trim() === loadedStoryId
   const allSelected =
     approvedCases.length > 0 && selectedCaseIds.length === approvedCases.length
+  const mappedEligibleCount =
+    detail?.results.filter(
+      (item) =>
+        item.automation_classification === 'automated' &&
+        item.mapping_status === 'mapped' &&
+        item.status === 'not_run',
+    ).length ?? 0
+  const canExecute =
+    Boolean(detail) &&
+    detail?.status !== 'completed' &&
+    !executeBusy &&
+    mappedEligibleCount > 0
 
   async function handleLoadApproved() {
     const storyId = createStoryId.trim()
@@ -292,6 +336,43 @@ export function QaExecutionPage() {
       setError(errorMessage(err, 'Unable to create the execution run.'))
     } finally {
       setCreateBusy(false)
+    }
+  }
+
+  async function handleExecuteAutomated() {
+    if (!detail) {
+      return
+    }
+    const confirmed = window.confirm(
+      `Execute ${mappedEligibleCount} mapped automated test(s) for ${detail.run_id}? Manual-only cases stay not_run.`,
+    )
+    if (!confirmed) {
+      return
+    }
+    setExecuteBusy(true)
+    setError(null)
+    setSuccess(null)
+    try {
+      const payload = await executeAutomatedRun(detail.run_id)
+      setDetail(payload.run)
+      setRuns((current) =>
+        current.map((run) =>
+          run.run_id === payload.run.run_id ? { ...run, ...payload.run } : run,
+        ),
+      )
+      setSuccess(payload.note)
+    } catch (err) {
+      setError(errorMessage(err, 'Unable to execute automated tests for this run.'))
+      if (detail.run_id) {
+        try {
+          const refreshed = await fetchExecutionRun(detail.run_id)
+          setDetail(refreshed)
+        } catch {
+          // Keep the previous detail if refresh also fails.
+        }
+      }
+    } finally {
+      setExecuteBusy(false)
     }
   }
 
@@ -562,6 +643,18 @@ export function QaExecutionPage() {
               <p className="font-mono text-sm text-slate-900">{detail.run_id}</p>
               <RunStatusBadge status={detail.status} />
               <p className="text-sm text-slate-600">{countSummary(detail)}</p>
+              <button
+                type="button"
+                disabled={!canExecute}
+                onClick={() => void handleExecuteAutomated()}
+                className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:bg-slate-400"
+              >
+                {executeBusy
+                  ? 'Executing…'
+                  : detail.status === 'running' && mappedEligibleCount === 0
+                    ? 'Execution in progress / waiting on manual cases'
+                    : `Execute automated tests (${mappedEligibleCount})`}
+              </button>
             </div>
             <p className="text-sm text-slate-500">
               Story <span className="font-mono">{detail.story_id}</span> · trigger{' '}
@@ -569,9 +662,16 @@ export function QaExecutionPage() {
               completed {formatWhen(detail.completed_at)}
             </p>
             <p className="text-sm text-slate-500">
-              Each row keeps the approved version from when the run was created.
-              Recording a result does not execute that test.
+              Only confirmed <span className="font-medium">mapped</span> scripts run.
+              Manual-only, needs-review, and disabled cases stay not_run and keep the
+              run incomplete until you record them.
             </p>
+            {executeBusy ? (
+              <p role="status" className="text-sm text-sky-800">
+                Automated execution is running. Duplicate starts are blocked until this
+                pass finishes.
+              </p>
+            ) : null}
 
             <ul className="divide-y divide-slate-100 rounded-md border border-slate-200">
               {detail.results.map((result) => {
@@ -642,16 +742,46 @@ export function QaExecutionPage() {
                   </p>
                   {selectedResult.automation_classification === 'manual_only' ? (
                     <p className="mt-2 text-xs text-slate-500">
-                      This case is manual only for now. Recording a result here does
-                      not mark it passed automatically and does not execute a script.
+                      This case is manual only. It is not executed by the automated
+                      runner and is not marked passed automatically.
                     </p>
                   ) : (
                     <p className="mt-2 text-xs text-slate-500">
-                      Mapped script{' '}
-                      <span className="font-mono">{selectedResult.script_path}</span>.
-                      Automated execution is not available in this step.
+                      Mapped{' '}
+                      {typeof selectedResult.evidence?.framework === 'string'
+                        ? selectedResult.evidence.framework
+                        : 'script'}{' '}
+                      <span className="font-mono">{selectedResult.script_path}</span>
+                      {selectedResult.test_identifier
+                        ? ` · ${selectedResult.test_identifier}`
+                        : ''}
                     </p>
                   )}
+                  {artifacts.length > 0 ? (
+                    <div className="mt-3 rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
+                      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                        Evidence
+                      </p>
+                      <ul className="mt-2 space-y-1">
+                        {artifacts.map((name) => (
+                          <li key={name}>
+                            <a
+                              href={artifactDownloadUrl(
+                                detail.run_id,
+                                selectedResult.test_case_id,
+                                name,
+                              )}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="font-mono text-xs text-slate-700 underline-offset-2 hover:underline"
+                            >
+                              {name}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
                 </div>
                 <label className="block text-sm">
                   <span className="mb-1 block text-slate-600">Status</span>

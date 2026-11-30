@@ -77,3 +77,31 @@ export type QaExecutionHealth = {
   module: 'qa_execution'
   note: string
 }
+
+export type ExecuteRunCaseSummary = {
+  test_case_id: string
+  status: ExecutionResultStatus
+  automation_classification: AutomationClassification
+  mapping_status: MappingStatus
+  framework: string | null
+  script_path: string | null
+  test_identifier: string | null
+  reason: string | null
+}
+
+export type ExecuteRunResponse = {
+  run: ExecutionRunDetail
+  executed_count: number
+  skipped_manual_count: number
+  blocked_count: number
+  passed_count: number
+  failed_count: number
+  cases: ExecuteRunCaseSummary[]
+  note: string
+}
+
+export type ExecutionArtifactList = {
+  run_id: string
+  test_case_id: string
+  artifacts: string[]
+}

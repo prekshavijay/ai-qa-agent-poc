@@ -125,7 +125,16 @@ Generation consumes the requirement analysis output only — it does not re-anal
 
 `POST /api/automation-mapping/discover` scans `e2e/` (Playwright) and `backend/tests/` (pytest) for existing scripts and suggests matches only when a test case ID or tag appears explicitly in the script. Suggestions are returned as `needs_review` and are not saved automatically.
 
-`POST /api/automation-mapping` confirms a mapping to an approved test case version. Only status `mapped` counts as automated; `needs_review` and `disabled` stay manual-only for future execution. The frontend **Automation Mapping** page is used to review and confirm mappings. Scripts are not executed in this step.
+`POST /api/automation-mapping` confirms a mapping to an approved test case version. Only status `mapped` counts as automated; `needs_review` and `disabled` stay manual-only for future execution. The frontend **Automation Mapping** page is used to review and confirm mappings.
+
+## Automated execution
+
+`POST /api/qa-execution/runs/{run_id}/execute` runs only QA-confirmed mappings with status `mapped`, using local Playwright (`e2e/`) and pytest (`backend/tests/`) commands. Script paths come from stored mappings and are re-validated; the request never supplies a path. Manual-only cases stay `not_run`, so the run remains incomplete until those results are recorded by hand.
+
+Evidence is written under `artifacts/qa-execution/{run_id}/{test_case_id}/` and served through:
+
+- `GET /api/qa-execution/runs/{run_id}/results/{test_case_id}/artifacts`
+- `GET /api/qa-execution/runs/{run_id}/results/{test_case_id}/artifacts/{artifact_name}`
 
 ## Verify health
 

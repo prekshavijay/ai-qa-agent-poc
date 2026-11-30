@@ -144,7 +144,8 @@ def test_execution_health() -> None:
     payload = response.json()
     assert payload["status"] == "ok"
     assert payload["module"] == "qa_execution"
-    assert "not implemented" in payload["note"].lower()
+    assert "playwright" in payload["note"].lower()
+    assert "manual-only" in payload["note"].lower()
 
 
 def test_create_run_with_approved_cases_starts_not_run() -> None:

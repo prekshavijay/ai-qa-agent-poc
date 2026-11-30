@@ -152,3 +152,31 @@ class QaExecutionHealthResponse(BaseModel):
     status: Literal["ok"] = "ok"
     module: Literal["qa_execution"] = "qa_execution"
     note: str
+
+
+class ExecuteRunCaseSummary(BaseModel):
+    test_case_id: str
+    status: ExecutionResultStatus
+    automation_classification: AutomationClassification
+    mapping_status: MappingStatus
+    framework: Optional[str] = None
+    script_path: Optional[str] = None
+    test_identifier: Optional[str] = None
+    reason: Optional[str] = None
+
+
+class ExecuteRunResponse(BaseModel):
+    run: ExecutionRunDetailResponse
+    executed_count: int
+    skipped_manual_count: int
+    blocked_count: int
+    passed_count: int
+    failed_count: int
+    cases: List[ExecuteRunCaseSummary]
+    note: str
+
+
+class ExecutionArtifactListResponse(BaseModel):
+    run_id: str
+    test_case_id: str
+    artifacts: List[str]

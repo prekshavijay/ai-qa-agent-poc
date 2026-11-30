@@ -1,6 +1,8 @@
 import type { ApiError } from '../types'
 import type {
   CreateExecutionRunRequest,
+  ExecuteRunResponse,
+  ExecutionArtifactList,
   ExecutionRunDetail,
   ExecutionRunList,
   QaExecutionHealth,
@@ -120,4 +122,28 @@ export function recordExecutionResult(
       body: JSON.stringify(payload),
     },
   )
+}
+
+export function executeAutomatedRun(runId: string): Promise<ExecuteRunResponse> {
+  return requestJson<ExecuteRunResponse>(
+    `/api/qa-execution/runs/${encodeURIComponent(runId)}/execute`,
+    { method: 'POST' },
+  )
+}
+
+export function fetchResultArtifacts(
+  runId: string,
+  testCaseId: string,
+): Promise<ExecutionArtifactList> {
+  return requestJson<ExecutionArtifactList>(
+    `/api/qa-execution/runs/${encodeURIComponent(runId)}/results/${encodeURIComponent(testCaseId)}/artifacts`,
+  )
+}
+
+export function artifactDownloadUrl(
+  runId: string,
+  testCaseId: string,
+  artifactName: string,
+): string {
+  return `${API_BASE}/api/qa-execution/runs/${encodeURIComponent(runId)}/results/${encodeURIComponent(testCaseId)}/artifacts/${encodeURIComponent(artifactName)}`
 }

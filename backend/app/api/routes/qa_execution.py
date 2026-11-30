@@ -1,16 +1,20 @@
 """QA execution run endpoints.
 
-Creating a run records approved cases as not_run. It does not execute them.
+Supports creating runs, recording manual results, executing confirmed mapped
+Playwright/pytest scripts, and serving execution artifacts safely.
 """
 
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
 from app.schemas.qa_execution import (
     CreateExecutionRunRequest,
+    ExecuteRunResponse,
+    ExecutionArtifactListResponse,
     ExecutionRunDetailResponse,
     ExecutionRunListResponse,
     QaExecutionHealthResponse,
@@ -35,9 +39,9 @@ async def qa_execution_health() -> QaExecutionHealthResponse:
         status="ok",
         module="qa_execution",
         note=(
-            "Execution runs can be created from QA-approved test cases and "
-            "results can be recorded manually. Automated browser and API "
-            "execution is not implemented yet."
+            "Execution runs can be created from QA-approved test cases. "
+            "Confirmed mapped Playwright and pytest scripts can be executed "
+            "locally. Manual-only cases stay not_run until recorded by hand."
         ),
     )
 
@@ -48,7 +52,7 @@ async def qa_execution_health() -> QaExecutionHealthResponse:
     summary="Create an execution run",
     description=(
         "Creates a run for the selected approved test cases. Each case is "
-        "stored as not_run and linked to the approved version. No tests are executed."
+        "stored as not_run and linked to the approved version."
     ),
 )
 async def create_execution_run(
@@ -97,3 +101,57 @@ async def record_execution_result(
     db: Session = Depends(get_db),
 ) -> ExecutionRunDetailResponse:
     return _service().record_result(db, run_id, payload)
+
+
+@router.post(
+    "/runs/{run_id}/execute",
+    response_model=ExecuteRunResponse,
+    summary="Execute confirmed automated mappings for a run",
+    description=(
+        "Executes only QA-confirmed mappings with status mapped. Script paths "
+        "come from stored mappings and are re-validated. Manual-only, "
+        "needs_review, and disabled cases are left not_run."
+    ),
+)
+async def execute_run(
+    run_id: str,
+    db: Session = Depends(get_db),
+) -> ExecuteRunResponse:
+    return _service().execute_run(db, run_id)
+
+
+@router.get(
+    "/runs/{run_id}/results/{test_case_id}/artifacts",
+    response_model=ExecutionArtifactListResponse,
+    summary="List safe evidence artifact names for a result",
+)
+async def list_result_artifacts(
+    run_id: str,
+    test_case_id: str,
+    db: Session = Depends(get_db),
+) -> ExecutionArtifactListResponse:
+    artifacts = _service().list_artifacts(db, run_id, test_case_id)
+    return ExecutionArtifactListResponse(
+        run_id=run_id.strip(),
+        test_case_id=test_case_id.strip(),
+        artifacts=artifacts,
+    )
+
+
+@router.get(
+    "/runs/{run_id}/results/{test_case_id}/artifacts/{artifact_name}",
+    summary="Download one evidence artifact",
+    response_class=FileResponse,
+)
+async def download_result_artifact(
+    run_id: str,
+    test_case_id: str,
+    artifact_name: str,
+    db: Session = Depends(get_db),
+) -> FileResponse:
+    path = _service().open_artifact(db, run_id, test_case_id, artifact_name)
+    return FileResponse(
+        path=path,
+        filename=path.name,
+        media_type="text/plain" if path.suffix in {".log", ".txt"} else None,
+    )

@@ -65,6 +65,8 @@ temp/
 # Playwright intermediate output (keep final artifacts/test-execution videos & reports)
 artifacts/test-execution/playwright-output/
 artifacts/test-execution/playwright-results.json
+# Step 5C local execution outputs (logs/videos can be large)
+artifacts/qa-execution/
 test-results/
 playwright-report/
 blob-report/

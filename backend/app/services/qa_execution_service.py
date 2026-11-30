@@ -1,24 +1,34 @@
 """Business logic for QA execution runs.
 
-This stage tracks runs and manual results only. It does not launch browsers,
-call external systems, or generate automation scripts.
+Creates runs, records manual results, and executes QA-confirmed mapped
+Playwright/pytest scripts locally with safe subprocess argument lists.
 """
 
 from __future__ import annotations
 
+import threading
 import uuid
 from datetime import datetime, timezone
-from typing import List, Optional, Sequence, Tuple
+from pathlib import Path
+from typing import Callable, List, Optional, Sequence, Tuple
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.exceptions import AppException
 from app.core.logging import get_logger
+from app.models.automation_mapping import AutomationMapping
 from app.models.qa_execution import QaExecutionResult, QaExecutionRun
 from app.models.test_case_management import TestCaseRecord, TestCaseVersion
+from app.schemas.automation_mapping import (
+    AutomationClassification,
+    AutomationFramework,
+    MappingStatus,
+)
 from app.schemas.qa_execution import (
     CreateExecutionRunRequest,
+    ExecuteRunCaseSummary,
+    ExecuteRunResponse,
     ExecutionResultResponse,
     ExecutionResultStatus,
     ExecutionRunDetailResponse,
@@ -30,6 +40,13 @@ from app.schemas.qa_execution import (
 )
 from app.schemas.test_case_management import ReviewStatus
 from app.services.automation_mapping_service import AutomationMappingService
+from app.services.test_execution_runner import (
+    CaseExecutionOutcome,
+    SubprocessRunner,
+    case_artifact_dir,
+    execute_mapped_test,
+    resolve_evidence_file,
+)
 
 logger = get_logger(__name__)
 
@@ -39,14 +56,40 @@ _FINAL_STATUSES = {
     ExecutionResultStatus.BLOCKED.value,
 }
 
+_RUN_LOCKS: dict[str, threading.Lock] = {}
+_RUN_LOCKS_GUARD = threading.Lock()
+
+
+def _lock_for_run(run_id: str) -> threading.Lock:
+    with _RUN_LOCKS_GUARD:
+        lock = _RUN_LOCKS.get(run_id)
+        if lock is None:
+            lock = threading.Lock()
+            _RUN_LOCKS[run_id] = lock
+        return lock
+
 
 class QaExecutionService:
     """Create execution runs from approved test cases and record results."""
 
     def __init__(
-        self, mapping_service: Optional[AutomationMappingService] = None
+        self,
+        mapping_service: Optional[AutomationMappingService] = None,
+        *,
+        project_root: Optional[Path] = None,
+        subprocess_runner: Optional[SubprocessRunner] = None,
+        timeout_seconds: float = 180,
+        execute_case: Optional[
+            Callable[..., CaseExecutionOutcome]
+        ] = None,
     ) -> None:
-        self._mapping_service = mapping_service or AutomationMappingService()
+        self._mapping_service = mapping_service or AutomationMappingService(
+            project_root=project_root
+        )
+        self._project_root = project_root
+        self._subprocess_runner = subprocess_runner
+        self._timeout_seconds = timeout_seconds
+        self._execute_case = execute_case or execute_mapped_test
 
     def create_run(
         self, db: Session, request: CreateExecutionRunRequest
@@ -198,6 +241,272 @@ class QaExecutionService:
         )
         return self._to_detail_with_db(db, self._require_run(db, run.run_id))
 
+    def execute_run(self, db: Session, run_id: str) -> ExecuteRunResponse:
+        """Execute QA-confirmed mapped tests for a run.
+
+        Only mappings with status `mapped` are executed. Manual-only,
+        needs_review, and disabled cases stay not_run. Script paths come from
+        stored mappings and are re-validated; the request never supplies a path.
+        """
+        cleaned = run_id.strip()
+        lock = _lock_for_run(cleaned)
+        if not lock.acquire(blocking=False):
+            raise AppException(
+                "This execution run is already running",
+                status_code=409,
+                code="execution_in_progress",
+                details={"run_id": cleaned},
+            )
+        try:
+            return self._execute_run_locked(db, cleaned)
+        finally:
+            lock.release()
+
+    def list_artifacts(
+        self, db: Session, run_id: str, test_case_id: str
+    ) -> List[str]:
+        run = self._require_run(db, run_id)
+        result = next(
+            (item for item in run.results if item.test_case_id == test_case_id),
+            None,
+        )
+        if result is None:
+            raise AppException(
+                "This test case is not part of the execution run",
+                status_code=404,
+                code="test_case_not_in_run",
+                details={"run_id": run.run_id, "test_case_id": test_case_id},
+            )
+        evidence = dict(result.evidence or {})
+        artifacts = evidence.get("artifacts")
+        if isinstance(artifacts, list):
+            return [str(name) for name in artifacts]
+        directory = case_artifact_dir(
+            run.run_id, test_case_id, project_root=self._project_root
+        )
+        if not directory.is_dir():
+            return []
+        return sorted(path.name for path in directory.iterdir() if path.is_file())
+
+    def open_artifact(
+        self, db: Session, run_id: str, test_case_id: str, artifact_name: str
+    ) -> Path:
+        run = self._require_run(db, run_id)
+        result = next(
+            (item for item in run.results if item.test_case_id == test_case_id),
+            None,
+        )
+        if result is None:
+            raise AppException(
+                "This test case is not part of the execution run",
+                status_code=404,
+                code="test_case_not_in_run",
+                details={"run_id": run.run_id, "test_case_id": test_case_id},
+            )
+        try:
+            return resolve_evidence_file(
+                run.run_id,
+                test_case_id,
+                artifact_name,
+                project_root=self._project_root,
+            )
+        except ValueError as exc:
+            raise AppException(
+                "Invalid artifact name",
+                status_code=422,
+                code="invalid_artifact_name",
+                details={"artifact_name": artifact_name},
+            ) from exc
+        except FileNotFoundError as exc:
+            raise AppException(
+                "Artifact not found",
+                status_code=404,
+                code="not_found",
+                details={"artifact_name": artifact_name},
+            ) from exc
+
+    def _execute_run_locked(self, db: Session, run_id: str) -> ExecuteRunResponse:
+        run = self._require_run(db, run_id)
+        if run.status == RunStatus.COMPLETED.value:
+            raise AppException(
+                "This execution run is already completed",
+                status_code=409,
+                code="execution_already_completed",
+                details={"run_id": run.run_id},
+            )
+
+        # Concurrent callers are blocked by the in-memory lock. Status may already
+        # be "running" after a previous automated pass left manual cases not_run.
+        run.status = RunStatus.RUNNING.value
+        if run.started_at is None:
+            run.started_at = datetime.now(timezone.utc)
+        db.commit()
+
+        case_summaries: List[ExecuteRunCaseSummary] = []
+        executed = 0
+        skipped_manual = 0
+        blocked = 0
+        passed = 0
+        failed = 0
+
+        try:
+            # Reload with relationships after commit.
+            run = self._require_run(db, run_id)
+            for result in sorted(run.results, key=lambda item: item.test_case_id):
+                classification, mapping_status, mapping = (
+                    self._mapping_service.classification_for_version(
+                        db,
+                        story_id=run.story_id,
+                        test_case_id=result.test_case_id,
+                        approved_version_id=result.approved_version_id,
+                    )
+                )
+
+                if mapping_status != MappingStatus.MAPPED or mapping is None:
+                    skipped_manual += 1
+                    case_summaries.append(
+                        ExecuteRunCaseSummary(
+                            test_case_id=result.test_case_id,
+                            status=ExecutionResultStatus(result.status),
+                            automation_classification=classification,
+                            mapping_status=mapping_status,
+                            framework=mapping.framework if mapping else None,
+                            script_path=mapping.script_path if mapping else None,
+                            test_identifier=(
+                                mapping.test_identifier if mapping else None
+                            ),
+                            reason=(
+                                "Manual-only or not ready for automation; left as "
+                                f"{result.status}"
+                            ),
+                        )
+                    )
+                    continue
+
+                if result.status != ExecutionResultStatus.NOT_RUN.value:
+                    case_summaries.append(
+                        ExecuteRunCaseSummary(
+                            test_case_id=result.test_case_id,
+                            status=ExecutionResultStatus(result.status),
+                            automation_classification=classification,
+                            mapping_status=mapping_status,
+                            framework=mapping.framework,
+                            script_path=mapping.script_path,
+                            test_identifier=mapping.test_identifier,
+                            reason="Already has a final result; skipped",
+                        )
+                    )
+                    continue
+
+                outcome = self._run_mapped_case(run.run_id, mapping)
+                result.status = outcome.status
+                result.actual_result = outcome.actual_result
+                result.error_details = outcome.error_details
+                result.evidence = dict(outcome.evidence)
+                result.started_at = outcome.started_at
+                result.completed_at = outcome.completed_at
+                result.duration_seconds = outcome.duration_seconds
+                executed += 1
+                if outcome.status == ExecutionResultStatus.PASSED.value:
+                    passed += 1
+                elif outcome.status == ExecutionResultStatus.FAILED.value:
+                    failed += 1
+                else:
+                    blocked += 1
+                case_summaries.append(
+                    ExecuteRunCaseSummary(
+                        test_case_id=result.test_case_id,
+                        status=ExecutionResultStatus(outcome.status),
+                        automation_classification=AutomationClassification.AUTOMATED,
+                        mapping_status=MappingStatus.MAPPED,
+                        framework=mapping.framework,
+                        script_path=mapping.script_path,
+                        test_identifier=mapping.test_identifier,
+                        reason=outcome.error_details,
+                    )
+                )
+                db.flush()
+
+            self._refresh_summary(run)
+            db.commit()
+        except AppException:
+            db.rollback()
+            raise
+        except Exception as exc:
+            logger.exception("Automated execution failed unexpectedly run_id=%s", run_id)
+            db.rollback()
+            run = self._require_run(db, run_id)
+            run.status = RunStatus.FAILED.value
+            run.completed_at = None
+            self._refresh_summary(run, preserve_failed=True)
+            db.commit()
+            raise AppException(
+                "Automated execution failed unexpectedly",
+                status_code=500,
+                code="execution_failed",
+                details={"run_id": run_id, "message": str(exc) or exc.__class__.__name__},
+            ) from exc
+
+        detail = self._to_detail_with_db(db, self._require_run(db, run_id))
+        note = (
+            f"Executed {executed} mapped test(s). "
+            f"Skipped {skipped_manual} manual-only or not-ready case(s). "
+            "Manual-only cases remain not_run, so the run stays incomplete until "
+            "those results are recorded."
+            if skipped_manual
+            else f"Executed {executed} mapped test(s)."
+        )
+        logger.info(
+            "Finished automated execution run_id=%s executed=%d skipped_manual=%d "
+            "passed=%d failed=%d blocked=%d status=%s",
+            run_id,
+            executed,
+            skipped_manual,
+            passed,
+            failed,
+            blocked,
+            detail.status.value,
+        )
+        return ExecuteRunResponse(
+            run=detail,
+            executed_count=executed,
+            skipped_manual_count=skipped_manual,
+            blocked_count=blocked,
+            passed_count=passed,
+            failed_count=failed,
+            cases=case_summaries,
+            note=note,
+        )
+
+    def _run_mapped_case(
+        self, run_id: str, mapping: AutomationMapping
+    ) -> CaseExecutionOutcome:
+        try:
+            framework = AutomationFramework(mapping.framework)
+        except ValueError:
+            return CaseExecutionOutcome(
+                status=ExecutionResultStatus.BLOCKED.value,
+                actual_result="Automated execution was blocked",
+                error_details=f"Unsupported framework stored on mapping: {mapping.framework}",
+                evidence={
+                    "source": "automated_execution",
+                    "mapping_id": mapping.mapping_id,
+                    "script_path": mapping.script_path,
+                    "test_identifier": mapping.test_identifier,
+                },
+            )
+        return self._execute_case(
+            framework=framework,
+            script_path=mapping.script_path,
+            test_identifier=mapping.test_identifier,
+            run_id=run_id,
+            test_case_id=mapping.test_case_id,
+            mapping_id=mapping.mapping_id,
+            project_root=self._project_root,
+            timeout_seconds=self._timeout_seconds,
+            runner=self._subprocess_runner,
+        )
+
     def _allocate_run_id(self, db: Session) -> str:
         for _ in range(5):
             candidate = f"RUN-{uuid.uuid4().hex[:12].upper()}"
@@ -297,7 +606,9 @@ class QaExecutionService:
             return
         result.duration_seconds = None
 
-    def _refresh_summary(self, run: QaExecutionRun) -> None:
+    def _refresh_summary(
+        self, run: QaExecutionRun, *, preserve_failed: bool = False
+    ) -> None:
         results = list(run.results)
         run.total_test_cases = len(results)
         run.passed_count = _count(results, ExecutionResultStatus.PASSED.value)
@@ -315,8 +626,8 @@ class QaExecutionService:
                 details={"run_id": run.run_id},
             )
 
-        # A failed test case is a final result. Run status `failed` is not used
-        # here because this stage has no executor that can fail the run itself.
+        # A failed *test case* is a final result. Run status `failed` means the
+        # executor itself failed unexpectedly and must not look completed.
         if run.total_test_cases > 0 and run.not_run_count == 0:
             if any(item.status not in _FINAL_STATUSES for item in results):
                 raise AppException(
@@ -330,6 +641,9 @@ class QaExecutionService:
             return
 
         run.completed_at = None
+        if preserve_failed or run.status == RunStatus.FAILED.value:
+            run.status = RunStatus.FAILED.value
+            return
         if run.not_run_count == run.total_test_cases:
             run.status = RunStatus.QUEUED.value
             return
