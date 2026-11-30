@@ -29,6 +29,7 @@ from app.schemas.qa_execution import (
     TriggerSource,
 )
 from app.schemas.test_case_management import ReviewStatus
+from app.services.automation_mapping_service import AutomationMappingService
 
 logger = get_logger(__name__)
 
@@ -41,6 +42,11 @@ _FINAL_STATUSES = {
 
 class QaExecutionService:
     """Create execution runs from approved test cases and record results."""
+
+    def __init__(
+        self, mapping_service: Optional[AutomationMappingService] = None
+    ) -> None:
+        self._mapping_service = mapping_service or AutomationMappingService()
 
     def create_run(
         self, db: Session, request: CreateExecutionRunRequest
@@ -133,7 +139,7 @@ class QaExecutionService:
             run.story_id,
             run.total_test_cases,
         )
-        return self._to_detail(self._require_run(db, run.run_id))
+        return self._to_detail_with_db(db, self._require_run(db, run.run_id))
 
     def list_runs(
         self, db: Session, *, story_id: Optional[str] = None
@@ -151,7 +157,7 @@ class QaExecutionService:
         )
 
     def get_run(self, db: Session, run_id: str) -> ExecutionRunDetailResponse:
-        return self._to_detail(self._require_run(db, run_id))
+        return self._to_detail_with_db(db, self._require_run(db, run_id))
 
     def record_result(
         self,
@@ -190,7 +196,7 @@ class QaExecutionService:
             result.status,
             run.status,
         )
-        return self._to_detail(self._require_run(db, run.run_id))
+        return self._to_detail_with_db(db, self._require_run(db, run.run_id))
 
     def _allocate_run_id(self, db: Session) -> str:
         for _ in range(5):
@@ -347,7 +353,10 @@ class QaExecutionService:
         )
 
     def _to_result(
-        self, run: QaExecutionRun, result: QaExecutionResult
+        self,
+        db: Session,
+        run: QaExecutionRun,
+        result: QaExecutionResult,
     ) -> ExecutionResultResponse:
         version = result.approved_version
         if version is None:
@@ -361,6 +370,14 @@ class QaExecutionService:
                     "approved_version_id": result.approved_version_id,
                 },
             )
+        classification, mapping_status, mapping = (
+            self._mapping_service.classification_for_version(
+                db,
+                story_id=run.story_id,
+                test_case_id=result.test_case_id,
+                approved_version_id=result.approved_version_id,
+            )
+        )
         return ExecutionResultResponse(
             id=result.id,
             run_id=run.run_id,
@@ -378,12 +395,19 @@ class QaExecutionService:
             duration_seconds=result.duration_seconds,
             created_at=result.created_at,
             updated_at=result.updated_at,
+            automation_classification=classification,
+            mapping_status=mapping_status,
+            mapping_id=mapping.mapping_id if mapping is not None else None,
+            script_path=mapping.script_path if mapping is not None else None,
+            test_identifier=mapping.test_identifier if mapping is not None else None,
         )
 
-    def _to_detail(self, run: QaExecutionRun) -> ExecutionRunDetailResponse:
+    def _to_detail_with_db(
+        self, db: Session, run: QaExecutionRun
+    ) -> ExecutionRunDetailResponse:
         summary = self._to_summary(run)
         results = [
-            self._to_result(run, result)
+            self._to_result(db, run, result)
             for result in sorted(run.results, key=lambda item: item.test_case_id)
         ]
         return ExecutionRunDetailResponse(

@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
+  AutomationClassificationBadge,
+  MappingStatusBadge,
+} from '../components/automationMapping/MappingStatusBadge'
+import {
   ResultStatusBadge,
   RunStatusBadge,
 } from '../components/qaExecution/ExecutionStatusBadge'
@@ -593,6 +597,20 @@ export function QaExecutionPage() {
                           Approved version {result.approved_version_number} · id{' '}
                           {result.approved_version_id}
                         </span>
+                        <span className="mt-2 flex flex-wrap gap-2">
+                          <AutomationClassificationBadge
+                            classification={result.automation_classification}
+                          />
+                          <MappingStatusBadge status={result.mapping_status} />
+                        </span>
+                        {result.script_path ? (
+                          <span className="mt-1 block font-mono text-xs text-slate-500">
+                            {result.script_path}
+                            {result.test_identifier
+                              ? ` · ${result.test_identifier}`
+                              : ''}
+                          </span>
+                        ) : null}
                       </span>
                       <ResultStatusBadge status={result.status} />
                     </button>
@@ -616,6 +634,24 @@ export function QaExecutionPage() {
                   <p className="mt-1 text-sm text-slate-600">
                     Expected: {selectedResult.expected_result}
                   </p>
+                  <p className="mt-2 flex flex-wrap gap-2">
+                    <AutomationClassificationBadge
+                      classification={selectedResult.automation_classification}
+                    />
+                    <MappingStatusBadge status={selectedResult.mapping_status} />
+                  </p>
+                  {selectedResult.automation_classification === 'manual_only' ? (
+                    <p className="mt-2 text-xs text-slate-500">
+                      This case is manual only for now. Recording a result here does
+                      not mark it passed automatically and does not execute a script.
+                    </p>
+                  ) : (
+                    <p className="mt-2 text-xs text-slate-500">
+                      Mapped script{' '}
+                      <span className="font-mono">{selectedResult.script_path}</span>.
+                      Automated execution is not available in this step.
+                    </p>
+                  )}
                 </div>
                 <label className="block text-sm">
                   <span className="mb-1 block text-slate-600">Status</span>

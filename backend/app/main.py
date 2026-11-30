@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
+from app.api.routes.automation_mapping import router as automation_mapping_router
 from app.api.routes.qa_execution import router as qa_execution_router
 from app.api.routes.requirements import router as requirements_router
 from app.api.routes.test_case_management import router as test_case_management_router
@@ -59,6 +60,9 @@ app.include_router(
     test_case_management_router, prefix="/api/test-case-management"
 )
 app.include_router(qa_execution_router, prefix="/api/qa-execution")
+app.include_router(
+    automation_mapping_router, prefix="/api/automation-mapping"
+)
 
 
 

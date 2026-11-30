@@ -5,6 +5,7 @@ const ARTIFACTS = path.join(__dirname, 'artifacts', 'test-execution')
 
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: ['**/_mapping_fixtures/**'],
   fullyParallel: false,
   workers: 1,
   timeout: 180_000,

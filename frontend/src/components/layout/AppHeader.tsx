@@ -1,4 +1,10 @@
-type PageId = 'home' | 'requirements' | 'test-cases' | 'qa-review' | 'qa-execution'
+type PageId =
+  | 'home'
+  | 'requirements'
+  | 'test-cases'
+  | 'qa-review'
+  | 'qa-execution'
+  | 'automation-mapping'
 
 type AppHeaderProps = {
   current: PageId
@@ -11,6 +17,7 @@ const LINKS: Array<{ id: PageId; label: string }> = [
   { id: 'test-cases', label: 'Test Case Generation' },
   { id: 'qa-review', label: 'QA Review' },
   { id: 'qa-execution', label: 'QA Execution' },
+  { id: 'automation-mapping', label: 'Automation Mapping' },
 ]
 
 export function AppHeader({ current, onNavigate }: AppHeaderProps) {

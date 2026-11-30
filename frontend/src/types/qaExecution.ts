@@ -1,3 +1,8 @@
+import type {
+  AutomationClassification,
+  MappingStatus,
+} from './automationMapping'
+
 export type ExecutionRunStatus = 'queued' | 'running' | 'completed' | 'failed'
 
 export type ExecutionResultStatus = 'passed' | 'failed' | 'blocked' | 'not_run'
@@ -21,6 +26,11 @@ export type ExecutionResult = {
   duration_seconds: number | null
   created_at: string
   updated_at: string
+  automation_classification: AutomationClassification
+  mapping_status: MappingStatus
+  mapping_id: string | null
+  script_path: string | null
+  test_identifier: string | null
 }
 
 export type ExecutionRun = {

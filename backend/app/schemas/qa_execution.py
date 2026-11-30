@@ -6,6 +6,11 @@ from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.schemas.automation_mapping import (
+    AutomationClassification,
+    MappingStatus,
+)
+
 
 class RunStatus(str, Enum):
     QUEUED = "queued"
@@ -108,6 +113,14 @@ class ExecutionResultResponse(BaseModel):
     duration_seconds: Optional[float] = None
     created_at: datetime
     updated_at: datetime
+    # Step 5B: mapping metadata for display only. Does not change result recording.
+    automation_classification: AutomationClassification = (
+        AutomationClassification.MANUAL_ONLY
+    )
+    mapping_status: MappingStatus = MappingStatus.UNMAPPED
+    mapping_id: Optional[str] = None
+    script_path: Optional[str] = None
+    test_identifier: Optional[str] = None
 
 
 class ExecutionRunResponse(BaseModel):
