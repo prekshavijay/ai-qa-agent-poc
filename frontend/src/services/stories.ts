@@ -1,4 +1,5 @@
 import type { ApiError } from '../types'
+import type { ApplyRefinementResponse, Refinement, StoryText } from '../types/refinement'
 import type { StoredAnalysis, StoryDetail, StoryList } from '../types/stories'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? ''
@@ -62,4 +63,27 @@ export function fetchStoryAnalysis(
 
 export function deleteStory(storyId: string): Promise<void> {
   return request<void>(storyPath(storyId), { method: 'DELETE' })
+}
+
+const refinementPath = (storyId: string, refinementId: string) =>
+  `${storyPath(storyId)}/refinements/${encodeURIComponent(refinementId)}`
+
+export function createRefinement(storyId: string): Promise<Refinement> {
+  return request<Refinement>(`${storyPath(storyId)}/refinements`, { method: 'POST' })
+}
+
+export function applyRefinement(
+  storyId: string,
+  refinementId: string,
+  story: StoryText,
+): Promise<ApplyRefinementResponse> {
+  return request<ApplyRefinementResponse>(`${refinementPath(storyId, refinementId)}/apply`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(story),
+  })
+}
+
+export function discardRefinement(storyId: string, refinementId: string): Promise<Refinement> {
+  return request<Refinement>(`${refinementPath(storyId, refinementId)}/discard`, { method: 'POST' })
 }

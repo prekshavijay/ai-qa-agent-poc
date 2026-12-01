@@ -31,7 +31,7 @@ Legend: `[x]` done, `[~]` partly done, `[ ]` not started.
 - [ ] Streaming / non-streaming completion support as needed
 - [x] Retries, timeouts, and output-schema validation for real providers: SDK retries, `LLM_TIMEOUT_SECONDS`, structured outputs, and draft validation
 - [ ] Live check against the Anthropic API, and prompts tuned on real output
-- [ ] Story refinement (EGM pattern): independent reviewers find ambiguity, testability, completeness, and scope issues; a resolver proposes a clearer story; the user accepts changes, which creates a new story version
+- [x] Story refinement (EGM pattern): independent reviewers, resolver, assumption check, apply as a new version. Verified with the rule-based path and a fake model; not yet run against the live API.
 - [ ] Cost / token logging (optional for POC)
 
 ## Stage 4 — Manual QA assistance (in progress)

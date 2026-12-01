@@ -123,6 +123,17 @@ When `LLM_PROVIDER` is empty or `mock`, the requirement analysis agent uses that
 
 When test cases are saved for a stored story, requirement IDs are checked against the stored analysis version named in `analysis.analysis_version` (or the latest), and each case records that version as `source_analysis_version`. The frontend **Stories** page lists stories, shows each version, and can start test case generation from any version.
 
+### Story refinement
+
+On the **Requirement Analysis** page, **Refine story** runs four independent reviewers (ambiguity, testability, completeness, scope) on the stored story, then proposes a clearer version with Given/When/Then criteria and open questions. Values the original story does not contain are flagged, and criteria with `[placeholders]` must be filled in or unticked before applying. Applying stores the chosen text as a new analysis version.
+
+- `POST /api/stories/{story_id}/refinements` runs a refinement.
+- `GET /api/stories/{story_id}/refinements` lists them.
+- `POST /api/stories/{story_id}/refinements/{refinement_id}/apply` stores the chosen text as a new version.
+- `POST /api/stories/{story_id}/refinements/{refinement_id}/discard` closes a proposal without changes.
+
+With `LLM_PROVIDER=mock` the reviewers use the rule set and the proposal uses templates; with `anthropic` each reviewer and the resolver is a separate Claude call.
+
 ## Test case generation
 
 `POST /api/test-cases/generate` accepts a `RequirementAnalysisResponse` and returns structured, traceable test cases (positive, negative, boundary, edge, and integration where supported).

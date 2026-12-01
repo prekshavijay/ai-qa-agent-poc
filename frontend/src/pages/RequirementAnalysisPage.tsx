@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { AnalysisResults } from '../components/requirements/AnalysisResults'
+import { RefinementPanel } from '../components/requirements/RefinementPanel'
 import { StoryForm } from '../components/requirements/StoryForm'
 import { useRequirementAnalysis } from '../hooks/useRequirementAnalysis'
 import { storeAnalysis } from '../services/analysisHandoff'
 import { fetchRequirementHealth } from '../services/requirements'
-import type { RequirementAnalysisHealth } from '../types/requirements'
+import type { RequirementAnalysisHealth, StoryInput } from '../types/requirements'
 
 type RequirementAnalysisPageProps = {
   onNavigateToTestCases?: () => void
@@ -13,7 +14,8 @@ type RequirementAnalysisPageProps = {
 export function RequirementAnalysisPage({
   onNavigateToTestCases,
 }: RequirementAnalysisPageProps) {
-  const { result, error, loading, analyze } = useRequirementAnalysis()
+  const { result, error, loading, analyze, setResult } = useRequirementAnalysis()
+  const [formSeed, setFormSeed] = useState<{ key: number; story?: StoryInput }>({ key: 0 })
   const [health, setHealth] = useState<RequirementAnalysisHealth | null>(null)
   const [healthError, setHealthError] = useState<string | null>(null)
 
@@ -54,7 +56,12 @@ export function RequirementAnalysisPage({
             : (healthError ?? 'Checking the requirement analysis service…')}
         </p>
         <div className="mt-6">
-          <StoryForm loading={loading} onSubmit={analyze} />
+          <StoryForm
+            key={formSeed.key}
+            initialStory={formSeed.story}
+            loading={loading}
+            onSubmit={analyze}
+          />
         </div>
       </section>
 
@@ -80,6 +87,17 @@ export function RequirementAnalysisPage({
             Saved as version {result.analysis_version} of story {result.story_id}. See it on the
             Stories page.
           </p>
+        ) : null}
+
+        {result?.analysis_version ? (
+          <RefinementPanel
+            key={`${result.story_id}-${result.analysis_version}`}
+            storyId={result.story_id}
+            onApplied={(analysis, story) => {
+              setResult(analysis)
+              setFormSeed((seed) => ({ key: seed.key + 1, story }))
+            }}
+          />
         ) : null}
 
         {result ? (

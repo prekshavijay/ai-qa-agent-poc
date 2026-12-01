@@ -68,6 +68,7 @@ export const STEPS: WorkflowStep[] = [
       'The LLM (the mock by default, or Claude) refines it with structured output; the service checks the reply against the draft.',
       'If the provider is missing, unreachable, or the reply fails the check, the draft is returned.',
       'Re-analyzing identical text with an identical result reuses the latest version.',
+      'Optional: Refine story runs four independent reviewers and a resolver; you apply the clearer text as a new version.',
     ],
     endpoints: ['POST /api/requirements/analyze', 'GET /api/stories', 'GET /api/stories/{id}'],
     stores: ['StoryRecord', 'StoryAnalysis (vN, immutable)', 'StoryRequirement rows'],
@@ -256,9 +257,9 @@ export const TOUR: StepId[] = [
 
 export const PLANNED = [
   {
-    title: 'Story refinement',
+    title: 'Live Claude check',
     stage: 'Stage 3',
-    text: 'Independent reviewers find ambiguity, testability, completeness, and scope issues; a resolver proposes a clearer story you accept as a new version.',
+    text: 'Run analysis, generation, and refinement against the real model and tune the prompts on its output.',
   },
   {
     title: 'PR validation',

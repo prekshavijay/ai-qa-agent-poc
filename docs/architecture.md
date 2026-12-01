@@ -78,6 +78,7 @@ Services:
 
 - **Requirement analysis** extracts requirements from a story. It keeps only statements written in the story.
 - **Story** stores each analyzed story and keeps every analysis as an immutable, numbered version. Re-analyzing identical text with an identical result reuses the latest version.
+- **Story refinement** (`StoryRefinementAgent`, EGM pattern) runs four independent reviewers in parallel (ambiguity, testability, completeness, scope). Each sees only the story text. Findings must quote text that is in the story or they are dropped; a reviewer whose call fails is recorded as not run. A resolver then sees the story and all findings and proposes a clearer story in Given/When/Then form, using `[placeholders]` and open questions for anything the story does not settle. The service flags numbers and quoted values the original story does not contain. Nothing changes until the person applies their chosen text, which re-runs the analysis as a new version. With the mock or no provider, rule-based reviewers and a template proposal run instead.
 - **Test case generation** turns analyzed requirements into test cases. It references only requirement IDs from the analysis.
 - **Test case management** saves generated cases, versions every edit, and records approve, reject, and clarify reviews. For a stored story, it accepts only requirement IDs from the stored analysis version and records that version on each case.
 - **QA execution** creates runs from approved versions, records manual results, and triggers automated execution.
@@ -101,6 +102,7 @@ Persisted entities (`app/models/`):
 | `StoryRecord` | The current text of a story, keyed by `story_id` | none |
 | `StoryAnalysis` | One immutable analysis version: the text as analyzed and the full result | `analysis_status`: `complete`, `needs_clarification`, `insufficient_input` |
 | `StoryRequirement` | One functional or non-functional requirement of an analysis version | none |
+| `StoryRefinement` | One refinement run: reviewer results, findings, proposal, and the version it produced | `status`: `proposed`, `applied`, `discarded` |
 | `TestCaseRecord` | A test case linked to a story ID, requirement IDs, and the analysis version it came from (`source_analysis_version`) | `review_status`: `pending_review`, `approved`, `rejected`, `needs_clarification` |
 | `TestCaseVersion` | An immutable copy of a case; one is created for each edit | none |
 | `TestCaseReview` | One approve, reject, or clarify action | none |

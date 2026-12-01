@@ -39,6 +39,10 @@ class StoryRecord(Base, TimestampMixin):
         cascade="all, delete-orphan",
         order_by="StoryAnalysis.version_number",
     )
+    refinements: Mapped[List["StoryRefinement"]] = relationship(
+        cascade="all, delete-orphan",
+        order_by="StoryRefinement.id",
+    )
 
 
 class StoryAnalysis(Base):
@@ -101,3 +105,24 @@ class StoryRequirement(Base):
     category: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
 
     analysis: Mapped[StoryAnalysis] = relationship(back_populates="requirements")
+
+
+class StoryRefinement(Base, TimestampMixin):
+    """One refinement run: reviewer findings, the resolver's proposal, and the outcome."""
+
+    __tablename__ = "story_refinements"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    refinement_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    story_record_id: Mapped[int] = mapped_column(
+        ForeignKey("stories.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    base_analysis_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="proposed")
+    provider: Mapped[str] = mapped_column(String(100), nullable=False)
+    provider_note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    original: Mapped[Dict[str, Any]] = mapped_column(JSON, nullable=False)
+    reviewers: Mapped[List[Dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    findings: Mapped[List[Dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    proposal: Mapped[Dict[str, Any]] = mapped_column(JSON, nullable=False)
+    applied_analysis_version: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
