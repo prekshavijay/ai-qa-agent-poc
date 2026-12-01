@@ -29,7 +29,7 @@ Legend: `[x]` done, `[~]` partly done, `[ ]` not started.
 - [ ] Register a concrete LLM adapter behind `LLMClient`
 - [~] Prompt templates for story refinement and test case generation. The services build prompts, but they have only been exercised against the mock.
 - [ ] Streaming / non-streaming completion support as needed
-- [ ] Retries, timeouts, and output-schema validation for real providers
+- [~] Retries, timeouts, and output-schema validation for real providers. Replies are already validated against the deterministic draft; retries and provider timeouts are not built.
 - [ ] Cost / token logging (optional for POC)
 
 ## Stage 4 — Manual QA assistance (in progress)
