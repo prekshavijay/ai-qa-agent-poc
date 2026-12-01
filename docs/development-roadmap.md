@@ -62,6 +62,10 @@ Legend: `[x]` done, `[~]` partly done, `[ ]` not started.
 - [ ] Export (Markdown / PDF) and dashboard summary
 - [ ] Traceability: story → cases → results → PR
 
+## Planned feature: learn from human decisions (not started)
+
+Record every agent result and the human decision on it, export approved outcomes as training data, and later fine-tune per-step local models. See [feature-plans/local-model-training.md](feature-plans/local-model-training.md).
+
 ## Out of scope for early stages
 
 - Production multi-tenant auth
