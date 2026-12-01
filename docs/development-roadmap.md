@@ -49,6 +49,7 @@ Legend: `[x]` done, `[~]` partly done, `[ ]` not started.
 - [x] Test runner integration: automation mapping (`e2e/` Playwright, `backend/tests/` pytest) and local execution of QA-confirmed mappings
 - [x] Run execution without blocking other API requests (route runs in the threadpool)
 - [ ] Background execution so the caller does not wait for the whole run (only if runs get long)
+- [ ] Isolate Playwright runs from the live database. Specs drive the running app at `127.0.0.1:5173`, so data they create lands in `qa_agent.db`. Run them against a separate backend with its own `DATABASE_URL`. (pytest runs are already isolated by `backend/tests/conftest.py`.)
 - [ ] Optional SonarQube / static analysis adapter
 - [ ] Gate status aggregation
 
