@@ -155,9 +155,9 @@ All backend settings are loaded from environment variables via `pydantic-setting
   - `POST /api/qa-execution/runs/{run_id}/execute` runs scripts one after another inside the request. Each script has a 180 s timeout, and the caller waits for the whole run.
   - The route is a plain `def`, so FastAPI runs it in its threadpool and other requests keep being served.
   - A second execute call for the same run gets `409 execution_in_progress`. The lock is held in process memory, so it does not cover more than one backend process.
-- **Test data can reach the live database.**
+- **Test runs use their own databases.**
   - pytest: scripts launched by execution inherit the live `DATABASE_URL`. `backend/tests/conftest.py` replaces it with a temporary SQLite file before the app is imported, so neither direct `pytest` runs nor pytest scripts launched by execution write to `qa_agent.db`. Mapped pytest tests must stay under `backend/tests/` to get this protection.
-  - Playwright: specs drive the running app at `http://127.0.0.1:5173`, so any data they create is written to the live `qa_agent.db`.
+  - Playwright: both configs start an isolated backend on `:8001` (temporary SQLite file) and a Vite dev server on `:5174` that proxies to it (`playwright.servers.ts`). Specs reach the backend through `API_BASE` in `e2e/helpers.ts`, never the live `:8000`. Each Playwright subprocess launched by execution pays a few seconds of server start-up, and a run fails if `:8001` or `:5174` is already in use.
 - **SQLite allows one writer at a time.** Move to PostgreSQL before any concurrent use.
 - **Evidence stays on local disk.** It is written under `artifacts/qa-execution/` with no size limit or retention policy.
 - **The LLM is a mock.** No output is model-generated today.

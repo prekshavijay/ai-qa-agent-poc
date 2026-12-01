@@ -1,5 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 import path from 'node:path'
+import { E2E_FRONTEND_URL, isolatedGlobalTeardown, isolatedWebServers } from './playwright.servers'
 
 const outputDir =
   process.env.QA_EXECUTION_OUTPUT_DIR ||
@@ -11,6 +12,8 @@ const outputDir =
  * browser artifacts into the run-specific output directory.
  */
 export default defineConfig({
+  webServer: isolatedWebServers,
+  globalTeardown: isolatedGlobalTeardown,
   testDir: './e2e',
   testIgnore: ['**/_mapping_fixtures/**'],
   fullyParallel: false,
@@ -23,7 +26,7 @@ export default defineConfig({
     ['json', { outputFile: path.join(outputDir, 'playwright-results.json') }],
   ],
   use: {
-    baseURL: 'http://127.0.0.1:5173',
+    baseURL: E2E_FRONTEND_URL,
     headless: true,
     viewport: { width: 1280, height: 720 },
     actionTimeout: 15_000,

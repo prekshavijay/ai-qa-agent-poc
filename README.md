@@ -177,13 +177,23 @@ Expected:
 }
 ```
 
-Backend unit smoke test:
+Backend tests (each run uses a temporary database, never `qa_agent.db`):
 
 ```bash
 cd backend
 source .venv/bin/activate
 pytest
 ```
+
+End-to-end tests (Playwright):
+
+```bash
+npm install                      # repo root
+npx playwright install chromium  # once
+npm run test:e2e
+```
+
+Playwright starts its own backend on `:8001` with a temporary database and its own frontend on `:5174`, so you do not need the app running and your `qa_agent.db` is not touched. The backend venv (`backend/.venv`) and `frontend/node_modules` must exist. Ports `8001` and `5174` must be free.
 
 ## Database notes
 
