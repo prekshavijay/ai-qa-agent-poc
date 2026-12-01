@@ -113,10 +113,13 @@ async def record_execution_result(
         "needs_review, and disabled cases are left not_run."
     ),
 )
-async def execute_run(
+def execute_run(
     run_id: str,
     db: Session = Depends(get_db),
 ) -> ExecuteRunResponse:
+    # Plain `def` (not `async def`): the service blocks on subprocess.run for
+    # up to the per-script timeout, so FastAPI must run it in its threadpool
+    # instead of on the event loop.
     return _service().execute_run(db, run_id)
 
 
