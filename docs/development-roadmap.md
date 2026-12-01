@@ -1,8 +1,12 @@
 # Development Roadmap — AI QA Agent POC
 
-Incremental delivery plan. **Do not implement future stages until the current stage is approved.**
+Incremental delivery plan. This file is the single source of truth for what is built. [architecture.md](architecture.md) and the [README](../README.md) link here instead of restating status.
 
-## Stage 1 — Project foundation (current)
+**Build order note:** The original plan was to finish each stage before starting the next. In practice, test case management (Stage 2), manual execution (Stage 4), and local test runner integration (Stage 6) were built while the real LLM adapter (Stage 3) and Alembic migrations (Stage 2) were still open. The deterministic mock LLM made this possible. Open items in earlier stages are still owed.
+
+Legend: `[x]` done, `[~]` partly done, `[ ]` not started.
+
+## Stage 1 — Project foundation (done)
 
 - [x] Backend scaffolding (FastAPI, Pydantic, SQLAlchemy)
 - [x] Frontend scaffolding (React, TypeScript, Vite, Tailwind)
@@ -13,43 +17,46 @@ Incremental delivery plan. **Do not implement future stages until the current st
 - [x] Provider-agnostic LLM integration stub
 - [x] README, `.gitignore`, architecture docs
 
-## Stage 2 — Core domain & persistence
+## Stage 2 — Core domain & persistence (in progress)
 
-- User story / requirement models and CRUD APIs
-- Test case models and basic CRUD
-- Frontend pages for creating and listing stories / cases
-- Database migrations (Alembic)
+- [~] User story / requirement models and CRUD APIs. Requirement analysis exists (`POST /api/requirements/analyze`), but stories and requirements are not stored as records.
+- [x] Test case models and basic CRUD, with versioning and approve / reject / clarify review
+- [x] Frontend pages for creating and reviewing test cases (Requirement Analysis, Test Case Generation, QA Review)
+- [ ] Database migrations (Alembic). The schema is created with `create_all` today.
 
-## Stage 3 — LLM wiring
+## Stage 3 — LLM wiring (not started)
 
-- Register a concrete LLM adapter behind `LLMClient`
-- Prompt templates for story refinement and test case generation
-- Streaming / non-streaming completion support as needed
-- Cost / token logging (optional for POC)
+- [ ] Register a concrete LLM adapter behind `LLMClient`
+- [~] Prompt templates for story refinement and test case generation. The services build prompts, but they have only been exercised against the mock.
+- [ ] Streaming / non-streaming completion support as needed
+- [ ] Retries, timeouts, and output-schema validation for real providers
+- [ ] Cost / token logging (optional for POC)
 
-## Stage 4 — Manual QA assistance
+## Stage 4 — Manual QA assistance (in progress)
 
-- Manual test execution checklist UI
-- Evidence / notes capture
-- Defect draft generation from failed steps
+- [x] Manual test execution UI (runs pinned to approved versions; results recorded by hand)
+- [~] Evidence / notes capture. Automated runs store evidence; there is no manual notes or attachment capture.
+- [ ] Defect draft generation from failed steps
 
-## Stage 5 — PR validation
+## Stage 5 — PR validation (not started)
 
-- Git provider integration (GitHub/GitLab abstraction)
-- PR diff ingestion and risk summary
-- Suggested regression test selection
+- [ ] Git provider integration (GitHub/GitLab abstraction)
+- [ ] PR diff ingestion and risk summary
+- [ ] Suggested regression test selection
 
-## Stage 6 — Automated testing & quality gates
+## Stage 6 — Automated testing & quality gates (in progress)
 
-- Test runner integration (e.g. pytest / Playwright hooks)
-- Optional SonarQube / static analysis adapter
-- Gate status aggregation
+- [x] Test runner integration: automation mapping (`e2e/` Playwright, `backend/tests/` pytest) and local execution of QA-confirmed mappings
+- [x] Run execution without blocking other API requests (route runs in the threadpool)
+- [ ] Background execution so the caller does not wait for the whole run (only if runs get long)
+- [ ] Optional SonarQube / static analysis adapter
+- [ ] Gate status aggregation
 
-## Stage 7 — QA reporting
+## Stage 7 — QA reporting (not started)
 
-- Run / release report generation
-- Export (Markdown / PDF) and dashboard summary
-- Traceability: story → cases → results → PR
+- [ ] Run / release report generation
+- [ ] Export (Markdown / PDF) and dashboard summary
+- [ ] Traceability: story → cases → results → PR
 
 ## Out of scope for early stages
 

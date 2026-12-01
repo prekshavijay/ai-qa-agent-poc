@@ -2,8 +2,7 @@
 
 ## Purpose
 
-This document describes the foundational architecture for the AI QA Agent POC.
-The system is intended to assist the full software QA lifecycle:
+This document describes the components of the AI QA Agent POC, how data flows between them, and the limits of the current design. The system is designed to assist six parts of the QA lifecycle:
 
 1. User story creation
 2. Test case generation
@@ -12,70 +11,153 @@ The system is intended to assist the full software QA lifecycle:
 5. Automated testing
 6. Final QA reporting
 
-Only the foundation (API shell, DB wiring, frontend shell, LLM abstraction) is
-implemented in Stage 1. Domain features will be added incrementally.
+Related documents:
+
+- [Development roadmap](development-roadmap.md) is the authoritative status list for what is built and what is planned.
+- [README](../README.md) covers setup, configuration variables, endpoints, and feature behavior.
+
+### Goals
+
+- Show that a QA workflow can go from a user story to traceable test cases, a human approval step, manual and automated execution, and stored evidence.
+- Keep every generated artifact traceable to the story statement it came from.
+- Keep the LLM provider swappable, with a deterministic mock as the default.
+
+### Non-goals (for the POC)
+
+- Authentication, user identity, and audit trails (see [Constraints and known risks](#constraints-and-known-risks)).
+- Multi-user or networked deployment.
+- Job queues, execution retries, and artifact retention.
+
+Jira, Git, and SonarQube integrations, schema migrations, and LLM retries are not excluded. They are planned for later roadmap stages.
+
+## Current capabilities
+
+| Lifecycle step | Status (summary; the roadmap is authoritative) | Entry point (route → agent / service) |
+|---|---|---|
+| 1. User story creation | Partial (stories are typed into the UI and analyzed, but not stored as records) | `routes/requirements.py` → `RequirementAnalysisAgent` → `requirement_analysis_service` |
+| 2. Test case generation | Built (with review, approval, and versioning) | `routes/test_cases.py` → `TestCaseGenerationAgent` → `test_case_generation_service`; `routes/test_case_management.py` → `test_case_management_service` |
+| 3. Manual QA support | Built (manual runs and results) | `routes/qa_execution.py` → `qa_execution_service` |
+| 4. PR validation | Planned | none |
+| 5. Automated testing | Built (local Playwright and pytest only) | `routes/automation_mapping.py` → `automation_mapping_service`; `routes/qa_execution.py` → `qa_execution_service` → `test_execution_runner` |
+| 6. Final QA reporting | Planned | none |
 
 ## High-level layout
 
-```
+```text
 ai-qa-agent-poc/
 ├── backend/          # FastAPI application
+│   ├── app/          # Application code (layers below)
+│   └── tests/        # pytest suite; also a source of mappable automated tests
 ├── frontend/         # React + Vite SPA
+├── e2e/              # Playwright specs; a source of mappable automated tests
+├── artifacts/        # Generated evidence
+│   └── qa-execution/ #   per-run evidence (git-ignored)
 └── docs/             # Architecture and roadmap
 ```
 
 ## Backend layers
 
+Paths in this table are relative to `backend/`.
+
 | Layer | Path | Responsibility |
 |-------|------|----------------|
-| API | `app/api/` | HTTP routes only; thin controllers |
-| Schemas | `app/schemas/` | Pydantic request/response models |
-| Services | `app/services/` | Business / domain logic |
-| Agents | `app/agents/` | Agent orchestration (separate from business logic) |
-| Integrations | `app/integrations/` | External systems (LLM, Jira, Git, SonarQube, …) |
+| API | `app/api/` | HTTP routes only |
+| Schemas | `app/schemas/` | Pydantic request/response models and status enums |
+| Services | `app/services/` | Business rules and persistence |
+| Agents | `app/agents/` | Draft via service, refine via LLM, validate via service |
+| Integrations | `app/integrations/` | External systems. Today: LLM only. Planned: Jira, Git, SonarQube. |
 | Models | `app/models/` | SQLAlchemy ORM entities |
-| Database | `app/database/` | Engine, sessions, migrations hook points |
+| Database | `app/database/` | Engine and sessions; schema created with `create_all` at startup |
 | Core | `app/core/` | Config, logging, exceptions |
 
-### Separation of concerns
+### Agents and services
 
-- **Routes** stay thin. Requirement analysis and test case generation routes call their agents.
-- **Agents** orchestrate validation, services, and integrations.
-- **Integrations** wrap third-party APIs behind stable interfaces.
-- **Services** own business rules. The requirement analysis service decides what is a requirement and rejects statements that are not in the story. The test case generation service maps only existing requirement IDs into cases and does not invent unsupported behaviour. The QA execution service creates runs only from the current approved snapshot and keeps that version id on each result. The automation mapping service discovers Playwright and pytest scripts under `e2e/` and `backend/tests/`, suggests matches from explicit test case IDs or tags only, and treats only QA-confirmed `mapped` links as automated. Automated execution launches those mapped scripts locally with subprocess argument lists, timeouts, and evidence under `artifacts/qa-execution/`.
+An agent asks its service for a deterministic draft, sends the input and draft to the LLM, and has the service check the reply against the draft. If the reply fails that check, or the provider is not configured or cannot be reached, the agent returns the draft and records why. Only requirement analysis and test case generation use agents. All other routes call services directly.
 
+Services:
+
+- **Requirement analysis** extracts requirements from a story. It keeps only statements written in the story.
+- **Test case generation** turns analyzed requirements into test cases. It references only requirement IDs from the analysis.
+- **Test case management** saves generated cases, versions every edit, and records approve, reject, and clarify reviews.
+- **QA execution** creates runs from approved versions, records manual results, and triggers automated execution.
+- **Automation mapping** discovers existing scripts and stores QA-confirmed links between scripts and approved versions.
+- **Test execution runner** (`services/test_execution_runner.py`) launches mapped scripts as local subprocesses and writes evidence. It stays in Services, not Integrations, because it wraps local tools rather than a reusable external API.
+
+Feature rules, such as how discovery matches scripts and endpoint details, are in the README.
+
+## Data flow
+
+```text
+story ─► requirements ─► test cases ─► approved version ─► run ─► results
+ (analysis, not stored)                       │                     ▲
+                                              └─► mapping ─► automated execution ─► evidence
+```
+
+Persisted entities (`app/models/`):
+
+| Entity | Purpose | Status values |
+|---|---|---|
+| `TestCaseRecord` | A test case linked to a story ID and requirement IDs | `review_status`: `pending_review`, `approved`, `rejected`, `needs_clarification` |
+| `TestCaseVersion` | An immutable copy of a case; one is created for each edit | none |
+| `TestCaseReview` | One approve, reject, or clarify action | none |
+| `AutomationMapping` | A link from one test in a script (pytest function or Playwright title) to an approved version | `mapping_status`: `needs_review`, `mapped`, `disabled` |
+| `QaExecutionRun` | One execution of selected approved cases | `status`: `queued`, `running`, `completed`, `failed` |
+| `QaExecutionResult` | The outcome of one case in a run, pinned to the approved version that was current when the run was created | `status`: `not_run`, `passed`, `failed`, `blocked` |
+
+A run becomes `completed` only when no result is `not_run`. Only `mapped` links count as automated. Requirement analysis output is not stored. Test cases keep a copy of the requirement IDs they link to.
 
 ## Database strategy
 
-- **POC default:** SQLite via `DATABASE_URL=sqlite:///./qa_agent.db`
-- **Future:** set `DATABASE_URL` to a PostgreSQL DSN (e.g. `postgresql+psycopg2://...`)
-- SQLAlchemy 2.x is used so the ORM layer stays engine-agnostic.
-- SQLite-specific options (`check_same_thread`, foreign key PRAGMA) are applied only when the URL is SQLite.
+- **POC default:** SQLite via `DATABASE_URL=sqlite:///./qa_agent.db`. The path is relative to the working directory, which is `backend/` when the app is run as documented.
+- **Future:** set `DATABASE_URL` to a PostgreSQL DSN (e.g. `postgresql+psycopg2://...`). No data migration from SQLite is planned for the POC.
+- Application code uses SQLAlchemy 2.x APIs. SQLite-specific options (`check_same_thread`, foreign key PRAGMA) are applied only when the URL is SQLite. The PostgreSQL path has not been tested.
+- The schema is created with `Base.metadata.create_all` at startup. Alembic migrations are planned (roadmap Stage 2).
 
 ## LLM integration
 
 `app/integrations/llm/` defines a provider-agnostic contract:
 
-- `LLMClient` — abstract interface (`complete`, `is_available`)
-- `get_llm_client()` — factory driven by `LLM_PROVIDER`
-- `MockLLMClient` — deterministic provider used when `LLM_PROVIDER` is empty or `mock`. It returns structured JSON and records that no external model was called.
-- No API keys are hardcoded; credentials come from environment variables
-- A real vendor adapter can replace the mock later by registering it in `get_llm_client()` without changing the requirement analysis service
+- `LLMClient`: abstract interface (`complete`, `is_available`).
+- `get_llm_client()`: factory driven by `LLM_PROVIDER`.
+- `MockLLMClient`: deterministic provider used when `LLM_PROVIDER` is empty or `mock`. It returns structured JSON and makes no external call. The health endpoints report whether the mock is active.
+- No API keys are hardcoded; credentials come from environment variables.
+- Agents depend only on `LLMClient`. A real adapter is added by registering it in `get_llm_client()` (roadmap Stage 3). Retries, timeouts, and cost limits for real providers are deferred to that stage.
 
 ## Frontend
 
-- React + TypeScript + Vite
-- Tailwind CSS for styling
-- `src/services/` for API clients
-- `src/pages/`, `src/components/`, `src/hooks/`, `src/types/` for UI structure
+- React + TypeScript + Vite, styled with Tailwind CSS.
+- `src/services/` holds the API clients; `src/pages/`, `src/components/`, `src/hooks/`, and `src/types/` hold the UI.
+- Pages: Home, Requirement Analysis, Test Case Generation, QA Review, QA Execution, Automation Mapping.
+- The Vite dev server proxies `/health` and `/api` to the backend.
 
 ## Configuration
 
-All runtime settings are loaded from environment variables (see `backend/.env.example`)
-via `pydantic-settings`. Copy `.env.example` to `.env` for local development.
+All backend settings are loaded from environment variables via `pydantic-settings`. Copy `backend/.env.example` to `backend/.env` for local development. The README lists the main variables; `backend/.env.example` has the full set.
 
-## Error handling & logging
+## Error handling and logging
 
-- Structured JSON error responses (`code`, `message`, `details`)
-- Global handlers for domain, HTTP, validation, and unexpected errors
-- Logging configured from `LOG_LEVEL` / `DEBUG`
+- Structured JSON error responses (`code`, `message`, `details`).
+- Global handlers for domain, HTTP, validation, and unexpected errors.
+- `LOG_LEVEL` sets the root log level (default `INFO`). With `DEBUG=false`, uvicorn access logs drop to `WARNING`. With `DEBUG=true` (the default), every SQL statement is logged.
+
+## Key decisions
+
+- **SQLite first.** Setup needs no database server. The rejected option, PostgreSQL from day one, adds setup cost for a single local user.
+- **Local subprocess execution.** It reuses the existing local Playwright and pytest setups. The rejected options, a CI runner or job queue, add infrastructure the POC does not need yet.
+- **Explicit-ID matching for automation.** Discovery suggests a link only when a test case ID appears in the script, and QA must confirm it. The rejected option, heuristic or LLM matching, can produce false links that QA would have to catch.
+- **In-house `LLMClient`.** A two-method interface with a deterministic mock keeps tests repeatable. The rejected option, a multi-provider library, adds a dependency for a two-method interface.
+
+## Constraints and known risks
+
+- **Local, single-user, no authentication.** Anyone who can reach the API can approve test cases, confirm mappings, and trigger execution. Approvals have no recorded actor. Run the backend on `127.0.0.1` only.
+- **Execution runs repository code.** Automated execution runs mapped scripts under `e2e/` and `backend/tests/` with the backend's own privileges and environment. Mapping paths are re-validated, but script contents are trusted.
+- **Execution is synchronous.**
+  - `POST /api/qa-execution/runs/{run_id}/execute` runs scripts one after another inside the request. Each script has a 180 s timeout, and the caller waits for the whole run.
+  - The route is a plain `def`, so FastAPI runs it in its threadpool and other requests keep being served.
+  - A second execute call for the same run gets `409 execution_in_progress`. The lock is held in process memory, so it does not cover more than one backend process.
+- **Test data can reach the live database.**
+  - pytest: scripts launched by execution inherit the live `DATABASE_URL`. `backend/tests/conftest.py` replaces it with a temporary SQLite file before the app is imported, so neither direct `pytest` runs nor pytest scripts launched by execution write to `qa_agent.db`. Mapped pytest tests must stay under `backend/tests/` to get this protection.
+  - Playwright: specs drive the running app at `http://127.0.0.1:5173`, so any data they create is written to the live `qa_agent.db`.
+- **SQLite allows one writer at a time.** Move to PostgreSQL before any concurrent use.
+- **Evidence stays on local disk.** It is written under `artifacts/qa-execution/` with no size limit or retention policy.
+- **The LLM is a mock.** No output is model-generated today.

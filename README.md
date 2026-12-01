@@ -2,7 +2,7 @@
 
 Proof-of-concept foundation for an AI system that assists the software QA lifecycle — from user stories through test generation, manual QA, PR validation, automation, and reporting.
 
-**Stage 1 (this commit scope):** project scaffolding only. No agents, Jira, PR, test runners, or SonarQube integrations yet.
+**Status:** requirement analysis, test case generation and review, manual QA execution, automation mapping, and local automated execution are built. The LLM is a deterministic mock. PR validation, QA reporting, and Jira, Git, and SonarQube integrations are not built yet. See [docs/development-roadmap.md](docs/development-roadmap.md) for status and [docs/architecture.md](docs/architecture.md) for components and limits.
 
 ## Folder structure
 
@@ -10,14 +10,14 @@ Proof-of-concept foundation for an AI system that assists the software QA lifecy
 ai-qa-agent-poc/
 ├── backend/
 │   ├── app/
-│   │   ├── api/            # HTTP routes (health, future domain APIs)
-│   │   ├── agents/         # Agent orchestration (empty placeholder)
-│   │   ├── services/       # Business logic (empty placeholder)
+│   │   ├── api/            # HTTP routes
+│   │   ├── agents/         # Requirement analysis and test case generation agents
+│   │   ├── services/       # Business rules, persistence, test execution runner
 │   │   ├── integrations/   # External adapters (LLM stub)
 │   │   ├── models/         # SQLAlchemy ORM models
 │   │   ├── schemas/        # Pydantic schemas
 │   │   ├── core/           # Config, logging, exceptions
-│   │   ├── database/       # Engine & sessions (SQLite → PostgreSQL ready)
+│   │   ├── database/       # Engine & sessions (SQLite; PostgreSQL untested)
 │   │   └── main.py         # FastAPI entrypoint
 │   ├── tests/
 │   ├── requirements.txt
@@ -29,6 +29,8 @@ ai-qa-agent-poc/
 │       ├── services/
 │       ├── types/
 │       └── hooks/
+├── e2e/                    # Playwright specs
+├── artifacts/              # Generated evidence and reports
 ├── docs/
 │   ├── architecture.md
 │   └── development-roadmap.md
@@ -68,6 +70,8 @@ Copy `backend/.env.example` to `backend/.env` and adjust as needed.
 |----------|---------|
 | `DATABASE_URL` | Default `sqlite:///./qa_agent.db`; later use a PostgreSQL DSN |
 | `CORS_ORIGINS` | Allowed frontend origins |
+| `LOG_LEVEL` | Root log level (default `INFO`) |
+| `DEBUG` | Default `true`, which logs every SQL statement; `false` also quiets uvicorn access logs |
 | `LLM_PROVIDER` / `LLM_API_KEY` / … | Left empty until an LLM adapter is wired |
 | `VITE_API_BASE_URL` | Optional frontend override; leave unset to use Vite proxy |
 
@@ -82,7 +86,7 @@ Open two terminals.
 ```bash
 cd backend
 source .venv/bin/activate
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 - Health: [http://127.0.0.1:8000/health](http://127.0.0.1:8000/health)
@@ -119,13 +123,29 @@ Generation consumes the requirement analysis output only — it does not re-anal
 
 `POST /api/qa-execution/runs/{run_id}/results` records a manual result and recalculates passed, failed, blocked, and not-run counts. The run stays incomplete while any case is `not_run`, and becomes `completed` only when every case is `passed`, `failed`, or `blocked`.
 
-`GET /api/qa-execution/health` reports that automated browser and API execution is not implemented yet. The frontend **QA Execution** page lists runs and records results by hand.
+`GET /api/qa-execution/health` reports the execution service status. The frontend **QA Execution** page lists runs and records results by hand. Automated execution is described below.
 
 ## Automation mapping
 
 `POST /api/automation-mapping/discover` scans `e2e/` (Playwright) and `backend/tests/` (pytest) for existing scripts and suggests matches only when a test case ID or tag appears explicitly in the script. Suggestions are returned as `needs_review` and are not saved automatically.
 
 `POST /api/automation-mapping` confirms a mapping to an approved test case version. Only status `mapped` counts as automated; `needs_review` and `disabled` stay manual-only for future execution. The frontend **Automation Mapping** page is used to review and confirm mappings.
+
+### How discovery matches scripts
+
+Discovery lists one item per pytest `test_*` function or Playwright `test('…')` title. It suggests an item for a test case (for example `TC-001`) when any of these holds:
+
+- The ID appears as a whole word anywhere in the file (pattern `TC-` followed by three or more digits). This includes comments, docstrings, and `test_case_id = "TC-001"`.
+- A Playwright `tag: 'TC-001'` value equals the ID exactly.
+- The test name or title contains the ID, for example `test('TC-001 user can log in', …)`.
+
+Similar file names alone never produce a suggestion. `@pytest.mark.<name>` marks are read as tags, but a mark name cannot contain `-`. So a mark never equals a `TC-…` ID; put the ID in the docstring instead.
+
+### Mapping lifecycle
+
+- A mapping belongs to one approved version. When a test case gets a newly approved version, its existing mappings no longer apply. The case runs as manual-only until it is mapped again.
+- A test case can have several mappings. Confirming the same version, script, and test twice returns `409 duplicate_mapping`. If more than one is `mapped`, execution runs only the most recently updated one.
+- If a mapped script is renamed or deleted, the stored path fails re-validation at execution time, and that result is recorded as `blocked`.
 
 ## Automated execution
 
@@ -135,6 +155,10 @@ Evidence is written under `artifacts/qa-execution/{run_id}/{test_case_id}/` and 
 
 - `GET /api/qa-execution/runs/{run_id}/results/{test_case_id}/artifacts`
 - `GET /api/qa-execution/runs/{run_id}/results/{test_case_id}/artifacts/{artifact_name}`
+
+`artifact_name` may contain only letters, digits, `.`, `_`, and `-`, and must resolve to a file inside that case's evidence folder. Anything else, including `..`, is rejected with `invalid_artifact_name`. Evidence is never deleted automatically and has no size limit.
+
+A second execute call for a run that is already executing returns `409 execution_in_progress`.
 
 ## Verify health
 
@@ -164,14 +188,15 @@ pytest
 ## Database notes
 
 - Local POC uses **SQLite** (file created on first startup).
-- To migrate later, set `DATABASE_URL` to PostgreSQL and install a driver such as `psycopg2-binary` or `psycopg`. Application code is written against SQLAlchemy and does not hardcode SQLite beyond connection helpers.
+- To migrate later, set `DATABASE_URL` to PostgreSQL and install a driver such as `psycopg2-binary` or `psycopg`. Application code is written against SQLAlchemy and does not hardcode SQLite beyond connection helpers, but the PostgreSQL path has not been tested.
 
 ## What is intentionally not included yet
 
-- AI agents and prompts
+- A real LLM provider (only the deterministic mock exists)
 - Jira / Git / SonarQube integrations
-- Automated Playwright execution and AI-generated test scripts
+- PR validation and QA reporting
+- AI-generated test scripts
 - Alembic migrations (planned for Stage 2)
-- Authentication
+- Authentication. Run the backend on `127.0.0.1` only (see [Constraints and known risks](docs/architecture.md#constraints-and-known-risks))
 
 See [docs/development-roadmap.md](docs/development-roadmap.md) for the staged plan.
