@@ -72,7 +72,10 @@ Copy `backend/.env.example` to `backend/.env` and adjust as needed.
 | `CORS_ORIGINS` | Allowed frontend origins |
 | `LOG_LEVEL` | Root log level (default `INFO`) |
 | `DEBUG` | Default `true`, which logs every SQL statement; `false` also quiets uvicorn access logs |
-| `LLM_PROVIDER` / `LLM_API_KEY` / … | Left empty until an LLM adapter is wired |
+| `LLM_PROVIDER` | `mock` (default, no external call) or `anthropic` |
+| `LLM_API_KEY` | Anthropic key; leave empty to use `ANTHROPIC_API_KEY` |
+| `LLM_MODEL` | Defaults to `claude-opus-5-5` |
+| `LLM_TIMEOUT_SECONDS` | Per-attempt timeout, default `120` |
 | `VITE_API_BASE_URL` | Optional frontend override; leave unset to use Vite proxy |
 
 **Do not commit `.env` or API keys.**
@@ -226,7 +229,6 @@ alembic revision --autogenerate -m "describe the change"
 
 ## What is intentionally not included yet
 
-- A real LLM provider (only the deterministic mock exists)
 - Jira / Git / SonarQube integrations
 - PR validation and QA reporting
 - AI-generated test scripts

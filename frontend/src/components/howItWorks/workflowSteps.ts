@@ -65,7 +65,7 @@ export const STEPS: WorkflowStep[] = [
       'The analysis agent turns the story into requirements, ambiguities, and clarification questions, then the story and result are saved as a new version.',
     happens: [
       'The service builds a deterministic draft that keeps only statements written in the story.',
-      'The LLM (a mock today) refines it; the service checks the reply against the draft.',
+      'The LLM (the mock by default, or Claude) refines it with structured output; the service checks the reply against the draft.',
       'If the provider is missing, unreachable, or the reply fails the check, the draft is returned.',
       'Re-analyzing identical text with an identical result reuses the latest version.',
     ],
@@ -256,9 +256,9 @@ export const TOUR: StepId[] = [
 
 export const PLANNED = [
   {
-    title: 'Real LLM provider',
+    title: 'Story refinement',
     stage: 'Stage 3',
-    text: 'A real model behind LLMClient. The agent loop and validation stay the same; only the provider changes.',
+    text: 'Independent reviewers find ambiguity, testability, completeness, and scope issues; a resolver proposes a clearer story you accept as a new version.',
   },
   {
     title: 'PR validation',

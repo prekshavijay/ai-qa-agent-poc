@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     llm_api_key: str = Field(default="", alias="LLM_API_KEY")
     llm_base_url: str = Field(default="", alias="LLM_BASE_URL")
     llm_model: str = Field(default="", alias="LLM_MODEL")
-    llm_timeout_seconds: int = Field(default=60, alias="LLM_TIMEOUT_SECONDS")
+    llm_timeout_seconds: int = Field(default=120, alias="LLM_TIMEOUT_SECONDS")
 
     @field_validator("log_level")
     @classmethod

@@ -65,7 +65,7 @@ Paths in this table are relative to `backend/`.
 | Schemas | `app/schemas/` | Pydantic request/response models and status enums |
 | Services | `app/services/` | Business rules and persistence |
 | Agents | `app/agents/` | Draft via service, refine via LLM, validate via service |
-| Integrations | `app/integrations/` | External systems. Today: LLM only. Planned: Jira, Git, SonarQube. |
+| Integrations | `app/integrations/` | External systems. Today: LLM (mock and Anthropic). Planned: Jira, Git, SonarQube. |
 | Models | `app/models/` | SQLAlchemy ORM entities |
 | Database | `app/database/` | Engine and sessions; applies Alembic migrations at startup |
 | Core | `app/core/` | Config, logging, exceptions |
@@ -125,7 +125,9 @@ A run becomes `completed` only when no result is `not_run`. Only `mapped` links 
 - `get_llm_client()`: factory driven by `LLM_PROVIDER`.
 - `MockLLMClient`: deterministic provider used when `LLM_PROVIDER` is empty or `mock`. It returns structured JSON and makes no external call. The health endpoints report whether the mock is active.
 - No API keys are hardcoded; credentials come from environment variables.
-- Agents depend only on `LLMClient`. A real adapter is added by registering it in `get_llm_client()` (roadmap Stage 3). Retries, timeouts, and cost limits for real providers are deferred to that stage.
+- `AnthropicLLMClient` (`LLM_PROVIDER=anthropic`): Claude through the official `anthropic` SDK, model `claude-opus-5-5` unless `LLM_MODEL` overrides it. Agents pass their response model, so the call uses structured outputs and returns JSON in the exact schema the service validates. Effort is set explicitly; sampling parameters such as `temperature` are not sent. The SDK retries 429, 5xx, and connection errors twice; `LLM_TIMEOUT_SECONDS` (default 120) bounds each attempt. Server-side refusal fallback is on: if the model declines, the API re-runs the request on a fallback model in the same call.
+- Error mapping: rejected or missing credentials raise `LLMNotConfiguredError`; timeouts, network, rate-limit, server errors, refusals, and truncated or invalid output raise `LLMProviderError`. In both cases the agent returns its deterministic draft and marks the provider `unavailable`.
+- Agents depend only on `LLMClient`. Token cost logging and streaming are not built.
 
 ## Frontend
 
@@ -164,4 +166,4 @@ All backend settings are loaded from environment variables via `pydantic-setting
   - Playwright: both configs start an isolated backend on `:8001` (temporary SQLite file) and a Vite dev server on `:5174` that proxies to it (`playwright.servers.ts`). Specs reach the backend through `API_BASE` in `e2e/helpers.ts`, never the live `:8000`. Each Playwright subprocess launched by execution pays a few seconds of server start-up, and a run fails if `:8001` or `:5174` is already in use.
 - **SQLite allows one writer at a time.** Move to PostgreSQL before any concurrent use.
 - **Evidence stays on local disk.** It is written under `artifacts/qa-execution/` with no size limit or retention policy.
-- **The LLM is a mock.** No output is model-generated today.
+- **The mock is the default LLM.** With `LLM_PROVIDER=anthropic`, story text and drafts are sent to Anthropic's API. Every reply is still checked against the deterministic draft, so the model cannot add requirements the story does not state.

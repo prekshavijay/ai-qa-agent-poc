@@ -50,7 +50,9 @@ class TestCaseGenerationAgent:
         client = self._resolve_client()
 
         try:
-            llm_response = await client.complete(messages, temperature=0.0)
+            llm_response = await client.complete(
+                messages, temperature=0.0, response_model=TestCaseGenerationResponse
+            )
         except LLMNotConfiguredError as exc:
             logger.warning("LLM provider is not configured: %s", exc)
             return self._service.apply_provider(

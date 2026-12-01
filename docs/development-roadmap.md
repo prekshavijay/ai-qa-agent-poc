@@ -24,12 +24,14 @@ Legend: `[x]` done, `[~]` partly done, `[ ]` not started.
 - [x] Frontend pages for creating and listing stories and reviewing test cases (Requirement Analysis, Stories, Test Case Generation, QA Review)
 - [x] Database migrations (Alembic), applied at startup; legacy databases are stamped at the baseline
 
-## Stage 3 — LLM wiring (not started)
+## Stage 3 — LLM wiring (in progress)
 
-- [ ] Register a concrete LLM adapter behind `LLMClient`
+- [x] Register a concrete LLM adapter behind `LLMClient`: Anthropic (Claude, `LLM_PROVIDER=anthropic`) with structured outputs. Not yet run against the live API.
 - [~] Prompt templates for story refinement and test case generation. The services build prompts, but they have only been exercised against the mock.
 - [ ] Streaming / non-streaming completion support as needed
-- [~] Retries, timeouts, and output-schema validation for real providers. Replies are already validated against the deterministic draft; retries and provider timeouts are not built.
+- [x] Retries, timeouts, and output-schema validation for real providers: SDK retries, `LLM_TIMEOUT_SECONDS`, structured outputs, and draft validation
+- [ ] Live check against the Anthropic API, and prompts tuned on real output
+- [ ] Story refinement (EGM pattern): independent reviewers find ambiguity, testability, completeness, and scope issues; a resolver proposes a clearer story; the user accepts changes, which creates a new story version
 - [ ] Cost / token logging (optional for POC)
 
 ## Stage 4 — Manual QA assistance (in progress)

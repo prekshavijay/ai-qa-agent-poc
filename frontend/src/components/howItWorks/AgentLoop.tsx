@@ -4,7 +4,7 @@ type AgentLoopProps = {
 
 const BOXES = [
   { x: 20, label: 'Draft', sub: 'service · rules' },
-  { x: 150, label: 'LLM', sub: 'mock today' },
+  { x: 150, label: 'LLM', sub: 'mock or Claude' },
   { x: 280, label: 'Validate', sub: 'service · vs draft' },
   { x: 410, label: 'Result', sub: 'stored' },
 ]
