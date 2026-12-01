@@ -17,6 +17,7 @@ from app.models.test_case_management import (
     TestCaseVersion,
 )
 from app.schemas.requirements import RequirementAnalysisResponse
+from app.services.story_service import StoryService
 from app.schemas.test_case_management import (
     ClarifyTestCaseRequest,
     ManagedTestCaseResponse,
@@ -62,7 +63,9 @@ class TestCaseManagementService:
                 code="validation_error",
             )
 
-        valid_requirement_ids, valid_criterion_ids = self._resolve_linked_ids(request)
+        valid_requirement_ids, valid_criterion_ids, analysis_version = (
+            self._resolve_linked_ids(db, request)
+        )
         fingerprint = self._generation_fingerprint(generation)
 
         saved_ids: List[Tuple[str, str]] = []
@@ -116,6 +119,7 @@ class TestCaseManagementService:
                 linked_requirement_ids=sorted(valid_requirement_ids),
                 linked_acceptance_criterion_ids=sorted(valid_criterion_ids),
                 generation_fingerprint=fingerprint,
+                source_analysis_version=analysis_version,
             )
             db.add(record)
             db.flush()
@@ -482,8 +486,25 @@ class TestCaseManagementService:
         ]
 
     def _resolve_linked_ids(
-        self, request: SaveGeneratedTestCasesRequest
-    ) -> Tuple[Set[str], Set[str]]:
+        self, db: Session, request: SaveGeneratedTestCasesRequest
+    ) -> Tuple[Set[str], Set[str], Optional[int]]:
+        """Requirement IDs a saved case may link to, and the analysis version.
+
+        When the story is stored, IDs come only from the stored analysis
+        version (the one named in request.analysis.analysis_version, else the
+        latest). The IDs the client sends are ignored, so a case cannot link
+        to a requirement the server never produced. Stories saved before
+        stories were stored fall back to the client-supplied IDs.
+        """
+        requested_version = (
+            request.analysis.analysis_version if request.analysis is not None else None
+        )
+        stored = StoryService().stored_requirement_ids(
+            db, request.generation.story_id.strip(), requested_version
+        )
+        if stored is not None:
+            return stored.requirement_ids, stored.criterion_ids, stored.version_number
+
         requirement_ids: Set[str] = set(request.valid_requirement_ids)
         criterion_ids: Set[str] = set(request.valid_acceptance_criterion_ids)
 
@@ -510,7 +531,7 @@ class TestCaseManagementService:
                 if case.acceptance_criterion_id
             }
 
-        return requirement_ids, criterion_ids
+        return requirement_ids, criterion_ids, None
 
     def _generation_fingerprint(self, generation: TestCaseGenerationResponse) -> str:
         payload = {
@@ -757,6 +778,7 @@ class TestCaseManagementService:
             requirement_id=record.requirement_id,
             acceptance_criterion_id=record.acceptance_criterion_id,
             current_version=record.current_version,
+            source_analysis_version=record.source_analysis_version,
             review_status=ReviewStatus(record.review_status),
             title=current_payload.title,
             objective=current_payload.objective,

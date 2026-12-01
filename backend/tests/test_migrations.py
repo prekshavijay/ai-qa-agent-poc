@@ -4,12 +4,19 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from sqlalchemy import create_engine, inspect, text
 
 import app.models  # noqa: F401
-from app.database.session import Base, engine, init_db
+from app.database.session import (
+    BASELINE_REVISION,
+    Base,
+    _alembic_config,
+    engine,
+    init_db,
+)
 
 
 def test_migrations_match_models() -> None:
@@ -26,8 +33,13 @@ def test_migrations_match_models() -> None:
 
 
 def test_legacy_create_all_database_is_stamped_and_keeps_data(tmp_path: Path) -> None:
+    """A pre-migration database: the baseline schema with no alembic_version."""
     legacy = create_engine(f"sqlite:///{tmp_path / 'legacy.db'}")
-    Base.metadata.create_all(legacy)
+    config = _alembic_config()
+    with legacy.begin() as conn:
+        config.attributes["connection"] = conn
+        command.upgrade(config, BASELINE_REVISION)
+        conn.execute(text("DROP TABLE alembic_version"))
     with legacy.begin() as conn:
         conn.execute(
             text(
@@ -42,6 +54,8 @@ def test_legacy_create_all_database_is_stamped_and_keeps_data(tmp_path: Path) ->
     with legacy.connect() as conn:
         assert "alembic_version" in inspect(conn).get_table_names()
         assert conn.execute(text("SELECT count(*) FROM qa_execution_runs")).scalar() == 1
+        # Later migrations ran on top of the stamped baseline.
+        assert "stories" in inspect(conn).get_table_names()
     legacy.dispose()
 
 
