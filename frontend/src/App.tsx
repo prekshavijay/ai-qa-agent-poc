@@ -6,6 +6,7 @@ import { AutomationMappingPage } from './pages/AutomationMappingPage'
 import { QaExecutionPage } from './pages/QaExecutionPage'
 import { QaReviewPage } from './pages/QaReviewPage'
 import { RequirementAnalysisPage } from './pages/RequirementAnalysisPage'
+import { StoriesPage } from './pages/StoriesPage'
 import { TestCaseGenerationPage } from './pages/TestCaseGenerationPage'
 
 function App() {
@@ -17,6 +18,9 @@ function App() {
       {page === 'home' ? <HomePage /> : null}
       {page === 'requirements' ? (
         <RequirementAnalysisPage onNavigateToTestCases={() => setPage('test-cases')} />
+      ) : null}
+      {page === 'stories' ? (
+        <StoriesPage onNavigateToTestCases={() => setPage('test-cases')} />
       ) : null}
       {page === 'test-cases' ? (
         <TestCaseGenerationPage onNavigateToQaReview={() => setPage('qa-review')} />

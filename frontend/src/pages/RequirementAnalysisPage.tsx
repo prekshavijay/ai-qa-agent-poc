@@ -75,6 +75,13 @@ export function RequirementAnalysisPage({
           </p>
         ) : null}
 
+        {result?.analysis_version ? (
+          <p className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm text-emerald-800">
+            Saved as version {result.analysis_version} of story {result.story_id}. See it on the
+            Stories page.
+          </p>
+        ) : null}
+
         {result ? (
           <AnalysisResults
             analysis={result}

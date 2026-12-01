@@ -107,7 +107,18 @@ The Vite dev server proxies `/health` and `/api` to the backend.
 
 `GET /api/requirements/health` reports whether the deterministic mock provider is active.
 
+Every analysis is saved. The response's `analysis_version` says which stored version it is; re-analyzing identical text with an identical result reuses the latest version.
+
 When `LLM_PROVIDER` is empty or `mock`, the requirement analysis agent uses that mock. The mock does not call an external model. Extraction rules live in the requirement analysis service and keep a statement only when it is written in the story. The frontend **Requirement Analysis** page submits stories to this endpoint.
+
+## Stories
+
+- `GET /api/stories` lists stored stories with their latest version, requirement count, and test case count.
+- `GET /api/stories/{story_id}` returns the current story text, the latest analysis, and the version history.
+- `GET /api/stories/{story_id}/analyses/{version}` returns one stored version, including the story text as it was analyzed.
+- `DELETE /api/stories/{story_id}` deletes a story and its versions. It returns `409 story_has_test_cases` if test cases were saved for it.
+
+When test cases are saved for a stored story, requirement IDs are checked against the stored analysis version named in `analysis.analysis_version` (or the latest), and each case records that version as `source_analysis_version`. The frontend **Stories** page lists stories, shows each version, and can start test case generation from any version.
 
 ## Test case generation
 

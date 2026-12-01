@@ -17,11 +17,11 @@ Legend: `[x]` done, `[~]` partly done, `[ ]` not started.
 - [x] Provider-agnostic LLM integration stub
 - [x] README, `.gitignore`, architecture docs
 
-## Stage 2 — Core domain & persistence (in progress)
+## Stage 2 — Core domain & persistence (done)
 
-- [~] User story / requirement models and CRUD APIs. Requirement analysis exists (`POST /api/requirements/analyze`), but stories and requirements are not stored as records.
+- [x] User story / requirement models and APIs: every analyze stores the story and a numbered analysis version; `/api/stories` lists, reads, and deletes them. Test cases link to the analysis version they came from.
 - [x] Test case models and basic CRUD, with versioning and approve / reject / clarify review
-- [x] Frontend pages for creating and reviewing test cases (Requirement Analysis, Test Case Generation, QA Review)
+- [x] Frontend pages for creating and listing stories and reviewing test cases (Requirement Analysis, Stories, Test Case Generation, QA Review)
 - [x] Database migrations (Alembic), applied at startup; legacy databases are stamped at the baseline
 
 ## Stage 3 — LLM wiring (not started)

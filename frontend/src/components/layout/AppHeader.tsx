@@ -1,6 +1,7 @@
 type PageId =
   | 'home'
   | 'requirements'
+  | 'stories'
   | 'test-cases'
   | 'qa-review'
   | 'qa-execution'
@@ -14,6 +15,7 @@ type AppHeaderProps = {
 const LINKS: Array<{ id: PageId; label: string }> = [
   { id: 'home', label: 'Home' },
   { id: 'requirements', label: 'Requirement Analysis' },
+  { id: 'stories', label: 'Stories' },
   { id: 'test-cases', label: 'Test Case Generation' },
   { id: 'qa-review', label: 'QA Review' },
   { id: 'qa-execution', label: 'QA Execution' },

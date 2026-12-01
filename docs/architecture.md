@@ -34,7 +34,7 @@ Jira, Git, and SonarQube integrations and LLM retries are not excluded. They are
 
 | Lifecycle step | Status (summary; the roadmap is authoritative) | Entry point (route → agent / service) |
 |---|---|---|
-| 1. User story creation | Partial (stories are typed into the UI and analyzed, but not stored as records) | `routes/requirements.py` → `RequirementAnalysisAgent` → `requirement_analysis_service` |
+| 1. User story creation | Built (stories are stored; every analysis is kept as a numbered version) | `routes/requirements.py` → `RequirementAnalysisAgent` → `requirement_analysis_service`, then `story_service`; `routes/stories.py` → `story_service` |
 | 2. Test case generation | Built (with review, approval, and versioning) | `routes/test_cases.py` → `TestCaseGenerationAgent` → `test_case_generation_service`; `routes/test_case_management.py` → `test_case_management_service` |
 | 3. Manual QA support | Built (manual runs and results) | `routes/qa_execution.py` → `qa_execution_service` |
 | 4. PR validation | Planned | none |
@@ -77,8 +77,9 @@ An agent asks its service for a deterministic draft, sends the input and draft t
 Services:
 
 - **Requirement analysis** extracts requirements from a story. It keeps only statements written in the story.
+- **Story** stores each analyzed story and keeps every analysis as an immutable, numbered version. Re-analyzing identical text with an identical result reuses the latest version.
 - **Test case generation** turns analyzed requirements into test cases. It references only requirement IDs from the analysis.
-- **Test case management** saves generated cases, versions every edit, and records approve, reject, and clarify reviews.
+- **Test case management** saves generated cases, versions every edit, and records approve, reject, and clarify reviews. For a stored story, it accepts only requirement IDs from the stored analysis version and records that version on each case.
 - **QA execution** creates runs from approved versions, records manual results, and triggers automated execution.
 - **Automation mapping** discovers existing scripts and stores QA-confirmed links between scripts and approved versions.
 - **Test execution runner** (`services/test_execution_runner.py`) launches mapped scripts as local subprocesses and writes evidence. It stays in Services, not Integrations, because it wraps local tools rather than a reusable external API.
@@ -89,7 +90,7 @@ Feature rules, such as how discovery matches scripts and endpoint details, are i
 
 ```text
 story ─► requirements ─► test cases ─► approved version ─► run ─► results
- (analysis, not stored)                       │                     ▲
+ (stored, versioned)                          │                     ▲
                                               └─► mapping ─► automated execution ─► evidence
 ```
 
@@ -97,14 +98,17 @@ Persisted entities (`app/models/`):
 
 | Entity | Purpose | Status values |
 |---|---|---|
-| `TestCaseRecord` | A test case linked to a story ID and requirement IDs | `review_status`: `pending_review`, `approved`, `rejected`, `needs_clarification` |
+| `StoryRecord` | The current text of a story, keyed by `story_id` | none |
+| `StoryAnalysis` | One immutable analysis version: the text as analyzed and the full result | `analysis_status`: `complete`, `needs_clarification`, `insufficient_input` |
+| `StoryRequirement` | One functional or non-functional requirement of an analysis version | none |
+| `TestCaseRecord` | A test case linked to a story ID, requirement IDs, and the analysis version it came from (`source_analysis_version`) | `review_status`: `pending_review`, `approved`, `rejected`, `needs_clarification` |
 | `TestCaseVersion` | An immutable copy of a case; one is created for each edit | none |
 | `TestCaseReview` | One approve, reject, or clarify action | none |
 | `AutomationMapping` | A link from one test in a script (pytest function or Playwright title) to an approved version | `mapping_status`: `needs_review`, `mapped`, `disabled` |
 | `QaExecutionRun` | One execution of selected approved cases | `status`: `queued`, `running`, `completed`, `failed` |
 | `QaExecutionResult` | The outcome of one case in a run, pinned to the approved version that was current when the run was created | `status`: `not_run`, `passed`, `failed`, `blocked` |
 
-A run becomes `completed` only when no result is `not_run`. Only `mapped` links count as automated. Requirement analysis output is not stored. Test cases keep a copy of the requirement IDs they link to.
+A run becomes `completed` only when no result is `not_run`. Only `mapped` links count as automated. Test cases saved before stories were stored have no `source_analysis_version` and keep their own copy of the requirement IDs.
 
 ## Database strategy
 
@@ -127,7 +131,7 @@ A run becomes `completed` only when no result is `not_run`. Only `mapped` links 
 
 - React + TypeScript + Vite, styled with Tailwind CSS.
 - `src/services/` holds the API clients; `src/pages/`, `src/components/`, `src/hooks/`, and `src/types/` hold the UI.
-- Pages: Home, Requirement Analysis, Test Case Generation, QA Review, QA Execution, Automation Mapping.
+- Pages: Home, Requirement Analysis, Stories, Test Case Generation, QA Review, QA Execution, Automation Mapping.
 - The Vite dev server proxies `/health` and `/api` to the backend.
 
 ## Configuration
