@@ -131,7 +131,7 @@ A run becomes `completed` only when no result is `not_run`. Only `mapped` links 
 
 - React + TypeScript + Vite, styled with Tailwind CSS.
 - `src/services/` holds the API clients; `src/pages/`, `src/components/`, `src/hooks/`, and `src/types/` hold the UI.
-- Pages: Home, Requirement Analysis, Stories, Test Case Generation, QA Review, QA Execution, Automation Mapping.
+- Pages: Home, How it works (animated walkthrough of this data flow), Requirement Analysis, Stories, Test Case Generation, QA Review, QA Execution, Automation Mapping.
 - The Vite dev server proxies `/health` and `/api` to the backend.
 
 ## Configuration

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { AppHeader } from './components/layout/AppHeader'
 import type { PageId } from './components/layout/AppHeader'
 import { HomePage } from './pages/HomePage'
+import { HowItWorksPage } from './pages/HowItWorksPage'
 import { AutomationMappingPage } from './pages/AutomationMappingPage'
 import { QaExecutionPage } from './pages/QaExecutionPage'
 import { QaReviewPage } from './pages/QaReviewPage'
@@ -16,6 +17,7 @@ function App() {
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <AppHeader current={page} onNavigate={setPage} />
       {page === 'home' ? <HomePage /> : null}
+      {page === 'how-it-works' ? <HowItWorksPage onNavigate={setPage} /> : null}
       {page === 'requirements' ? (
         <RequirementAnalysisPage onNavigateToTestCases={() => setPage('test-cases')} />
       ) : null}

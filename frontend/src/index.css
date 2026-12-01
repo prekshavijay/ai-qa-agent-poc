@@ -1,5 +1,39 @@
 @import "tailwindcss";
 
+/* How it works page: flowing connectors and pulsing active step. */
+@theme {
+  --animate-dash-flow: dash-flow 0.9s linear infinite;
+  --animate-soft-pulse: soft-pulse 1.6s ease-in-out infinite;
+  --animate-fade-up: fade-up 0.35s ease-out both;
+}
+
+@keyframes dash-flow {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+@keyframes soft-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.8;
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 :root {
   color-scheme: light;
   font-family: "Segoe UI", ui-sans-serif, system-ui, sans-serif;
