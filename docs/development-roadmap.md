@@ -22,7 +22,7 @@ Legend: `[x]` done, `[~]` partly done, `[ ]` not started.
 - [~] User story / requirement models and CRUD APIs. Requirement analysis exists (`POST /api/requirements/analyze`), but stories and requirements are not stored as records.
 - [x] Test case models and basic CRUD, with versioning and approve / reject / clarify review
 - [x] Frontend pages for creating and reviewing test cases (Requirement Analysis, Test Case Generation, QA Review)
-- [ ] Database migrations (Alembic). The schema is created with `create_all` today.
+- [x] Database migrations (Alembic), applied at startup; legacy databases are stamped at the baseline
 
 ## Stage 3 — LLM wiring (not started)
 

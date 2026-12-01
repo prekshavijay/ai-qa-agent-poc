@@ -28,7 +28,7 @@ Related documents:
 - Multi-user or networked deployment.
 - Job queues, execution retries, and artifact retention.
 
-Jira, Git, and SonarQube integrations, schema migrations, and LLM retries are not excluded. They are planned for later roadmap stages.
+Jira, Git, and SonarQube integrations and LLM retries are not excluded. They are planned for later roadmap stages.
 
 ## Current capabilities
 
@@ -67,7 +67,7 @@ Paths in this table are relative to `backend/`.
 | Agents | `app/agents/` | Draft via service, refine via LLM, validate via service |
 | Integrations | `app/integrations/` | External systems. Today: LLM only. Planned: Jira, Git, SonarQube. |
 | Models | `app/models/` | SQLAlchemy ORM entities |
-| Database | `app/database/` | Engine and sessions; schema created with `create_all` at startup |
+| Database | `app/database/` | Engine and sessions; applies Alembic migrations at startup |
 | Core | `app/core/` | Config, logging, exceptions |
 
 ### Agents and services
@@ -111,7 +111,7 @@ A run becomes `completed` only when no result is `not_run`. Only `mapped` links 
 - **POC default:** SQLite via `DATABASE_URL=sqlite:///./qa_agent.db`. The path is relative to the working directory, which is `backend/` when the app is run as documented.
 - **Future:** set `DATABASE_URL` to a PostgreSQL DSN (e.g. `postgresql+psycopg2://...`). No data migration from SQLite is planned for the POC.
 - Application code uses SQLAlchemy 2.x APIs. SQLite-specific options (`check_same_thread`, foreign key PRAGMA) are applied only when the URL is SQLite. The PostgreSQL path has not been tested.
-- The schema is created with `Base.metadata.create_all` at startup. Alembic migrations are planned (roadmap Stage 2).
+- The schema is managed by Alembic (`backend/migrations/`). `init_db()` runs `upgrade head` at startup. A database created by the old `create_all` path is stamped at the baseline revision first, so it keeps its data. `tests/test_migrations.py` fails when models and migrations differ.
 
 ## LLM integration
 

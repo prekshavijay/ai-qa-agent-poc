@@ -197,6 +197,19 @@ Playwright starts its own backend on `:8001` with a temporary database and its o
 
 ## Database notes
 
+The schema is managed by Alembic migrations in `backend/migrations/`. The backend applies them automatically at startup. A database created before migrations existed is marked as the baseline (`0001`) and keeps its data.
+
+After changing a model in `backend/app/models/`, create a migration and review it before committing:
+
+```bash
+cd backend
+source .venv/bin/activate
+alembic revision --autogenerate -m "describe the change"
+```
+
+`tests/test_migrations.py` fails if the models and migrations disagree.
+
+
 - Local POC uses **SQLite** (file created on first startup).
 - To migrate later, set `DATABASE_URL` to PostgreSQL and install a driver such as `psycopg2-binary` or `psycopg`. Application code is written against SQLAlchemy and does not hardcode SQLite beyond connection helpers, but the PostgreSQL path has not been tested.
 
@@ -206,7 +219,6 @@ Playwright starts its own backend on `:8001` with a temporary database and its o
 - Jira / Git / SonarQube integrations
 - PR validation and QA reporting
 - AI-generated test scripts
-- Alembic migrations (planned for Stage 2)
 - Authentication. Run the backend on `127.0.0.1` only (see [Constraints and known risks](docs/architecture.md#constraints-and-known-risks))
 
 See [docs/development-roadmap.md](docs/development-roadmap.md) for the staged plan.
