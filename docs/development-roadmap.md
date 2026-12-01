@@ -21,6 +21,7 @@ Legend: `[x]` done, `[~]` partly done, `[ ]` not started.
 
 - [x] User story / requirement models and APIs: every analyze stores the story and a numbered analysis version; `/api/stories` lists, reads, and deletes them. Test cases link to the analysis version they came from.
 - [x] Test case models and basic CRUD, with versioning and approve / reject / clarify review
+- [x] Import existing user stories from Jira (JQL search, read-only), so story entry can be skipped
 - [x] Frontend pages for creating and listing stories and reviewing test cases (Requirement Analysis, Stories, Test Case Generation, QA Review)
 - [x] Database migrations (Alembic), applied at startup; legacy databases are stamped at the baseline
 

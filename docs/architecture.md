@@ -28,13 +28,13 @@ Related documents:
 - Multi-user or networked deployment.
 - Job queues, execution retries, and artifact retention.
 
-Jira, Git, and SonarQube integrations and LLM retries are not excluded. They are planned for later roadmap stages.
+Writing back to Jira, and Git and SonarQube integrations, are not excluded. They are planned for later roadmap stages.
 
 ## Current capabilities
 
 | Lifecycle step | Status (summary; the roadmap is authoritative) | Entry point (route → agent / service) |
 |---|---|---|
-| 1. User story creation | Built (stories are stored; every analysis is kept as a numbered version) | `routes/requirements.py` → `RequirementAnalysisAgent` → `requirement_analysis_service`, then `story_service`; `routes/stories.py` → `story_service` |
+| 1. User story creation | Built (typed in, or imported from Jira; every analysis is kept as a numbered version) | `routes/requirements.py` → `RequirementAnalysisAgent` → `requirement_analysis_service`, then `story_service`; `routes/stories.py` → `story_service`; `routes/jira.py` → `jira_import_service` → `integrations/jira` |
 | 2. Test case generation | Built (with review, approval, and versioning) | `routes/test_cases.py` → `TestCaseGenerationAgent` → `test_case_generation_service`; `routes/test_case_management.py` → `test_case_management_service` |
 | 3. Manual QA support | Built (manual runs and results) | `routes/qa_execution.py` → `qa_execution_service` |
 | 4. PR validation | Planned | none |
@@ -65,7 +65,7 @@ Paths in this table are relative to `backend/`.
 | Schemas | `app/schemas/` | Pydantic request/response models and status enums |
 | Services | `app/services/` | Business rules and persistence |
 | Agents | `app/agents/` | Draft via service, refine via LLM, validate via service |
-| Integrations | `app/integrations/` | External systems. Today: LLM (mock and Anthropic). Planned: Jira, Git, SonarQube. |
+| Integrations | `app/integrations/` | External systems. Today: LLM (mock and Anthropic) and Jira (read-only). Planned: Git, SonarQube. |
 | Models | `app/models/` | SQLAlchemy ORM entities |
 | Database | `app/database/` | Engine and sessions; applies Alembic migrations at startup |
 | Core | `app/core/` | Config, logging, exceptions |
@@ -78,6 +78,7 @@ Services:
 
 - **Requirement analysis** extracts requirements from a story. It keeps only statements written in the story.
 - **Story** stores each analyzed story and keeps every analysis as an immutable, numbered version. Re-analyzing identical text with an identical result reuses the latest version.
+- **Jira import** (`jira_import_service`, `integrations/jira`) searches Jira with JQL and imports chosen issues as stories keyed by the issue key, so nobody retypes them. The summary becomes the title; the description is converted from Atlassian Document Format (Cloud) or wiki markup (Data Center); acceptance criteria come from `JIRA_ACCEPTANCE_CRITERIA_FIELD` if set, otherwise from the list under an "Acceptance Criteria" heading. Each import runs the analysis; re-importing unchanged text keeps the same version. Stories record `source=jira` and a link to the issue. Jira is only read.
 - **Story refinement** (`StoryRefinementAgent`, EGM pattern) runs four independent reviewers in parallel (ambiguity, testability, completeness, scope). Each sees only the story text. Findings must quote text that is in the story or they are dropped; a reviewer whose call fails is recorded as not run. A resolver then sees the story and all findings and proposes a clearer story in Given/When/Then form, using `[placeholders]` and open questions for anything the story does not settle. The service flags numbers and quoted values the original story does not contain. Nothing changes until the person applies their chosen text, which re-runs the analysis as a new version. With the mock or no provider, rule-based reviewers and a template proposal run instead.
 - **Test case generation** turns analyzed requirements into test cases. It references only requirement IDs from the analysis.
 - **Test case management** saves generated cases, versions every edit, and records approve, reject, and clarify reviews. For a stored story, it accepts only requirement IDs from the stored analysis version and records that version on each case.
@@ -99,7 +100,7 @@ Persisted entities (`app/models/`):
 
 | Entity | Purpose | Status values |
 |---|---|---|
-| `StoryRecord` | The current text of a story, keyed by `story_id` | none |
+| `StoryRecord` | The current text of a story, keyed by `story_id` (the Jira key for imported stories) | `source`: `manual`, `jira` |
 | `StoryAnalysis` | One immutable analysis version: the text as analyzed and the full result | `analysis_status`: `complete`, `needs_clarification`, `insufficient_input` |
 | `StoryRequirement` | One functional or non-functional requirement of an analysis version | none |
 | `StoryRefinement` | One refinement run: reviewer results, findings, proposal, and the version it produced | `status`: `proposed`, `applied`, `discarded` |
@@ -165,7 +166,8 @@ All backend settings are loaded from environment variables via `pydantic-setting
   - A second execute call for the same run gets `409 execution_in_progress`. The lock is held in process memory, so it does not cover more than one backend process.
 - **Test runs use their own databases.**
   - pytest: scripts launched by execution inherit the live `DATABASE_URL`. `backend/tests/conftest.py` replaces it with a temporary SQLite file before the app is imported, so neither direct `pytest` runs nor pytest scripts launched by execution write to `qa_agent.db`. Mapped pytest tests must stay under `backend/tests/` to get this protection.
-  - Playwright: both configs start an isolated backend on `:8001` (temporary SQLite file) and a Vite dev server on `:5174` that proxies to it (`playwright.servers.ts`). Specs reach the backend through `API_BASE` in `e2e/helpers.ts`, never the live `:8000`. Each Playwright subprocess launched by execution pays a few seconds of server start-up, and a run fails if `:8001` or `:5174` is already in use.
+  - Playwright: both configs start a fake Jira on `:8099`, an isolated backend on `:8001` (temporary SQLite file) and a Vite dev server on `:5174` that proxies to it (`playwright.servers.ts`). Specs reach the backend through `API_BASE` in `e2e/helpers.ts`, never the live `:8000`. The test backend is forced to `LLM_PROVIDER=mock` and the fake Jira, so e2e runs never call a real model or a real Jira even when `backend/.env` configures them. Each Playwright subprocess launched by execution pays a few seconds of server start-up, and a run fails if `:8001` or `:5174` is already in use.
 - **SQLite allows one writer at a time.** Move to PostgreSQL before any concurrent use.
 - **Evidence stays on local disk.** It is written under `artifacts/qa-execution/` with no size limit or retention policy.
+- **Jira credentials live in `backend/.env`.** The token is used only for read requests (search and get issue). Anyone who can reach the API can trigger those reads.
 - **The mock is the default LLM.** With `LLM_PROVIDER=anthropic`, story text and drafts are sent to Anthropic's API. Every reply is still checked against the deterministic draft, so the model cannot add requirements the story does not state.

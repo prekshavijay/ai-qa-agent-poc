@@ -10,6 +10,8 @@ from app.schemas.requirements import AnalysisStatus, RequirementAnalysisResponse
 
 class StorySummaryResponse(BaseModel):
     story_id: str
+    source: str = "manual"
+    external_url: Optional[str] = None
     project_id: Optional[str] = None
     title: str
     latest_analysis_version: int
@@ -33,6 +35,8 @@ class StoryAnalysisVersionSummary(BaseModel):
 
 class StoryDetailResponse(BaseModel):
     story_id: str
+    source: str = "manual"
+    external_url: Optional[str] = None
     project_id: Optional[str] = None
     title: str
     description: str

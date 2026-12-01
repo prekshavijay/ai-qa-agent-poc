@@ -2,6 +2,8 @@ import type { AnalysisStatus, RequirementAnalysisResponse } from './requirements
 
 export type StorySummary = {
   story_id: string
+  source: string
+  external_url: string | null
   project_id: string | null
   title: string
   latest_analysis_version: number
@@ -25,6 +27,8 @@ export type StoryAnalysisVersionSummary = {
 
 export type StoryDetail = {
   story_id: string
+  source: string
+  external_url: string | null
   project_id: string | null
   title: string
   description: string

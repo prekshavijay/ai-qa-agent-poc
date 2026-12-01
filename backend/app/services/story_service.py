@@ -45,6 +45,9 @@ class StoryService:
         db: Session,
         story: StoryInput,
         analysis: RequirementAnalysisResponse,
+        *,
+        source: Optional[str] = None,
+        external_url: Optional[str] = None,
     ) -> RequirementAnalysisResponse:
         """Save the story and its analysis; return the analysis with its version.
 
@@ -60,6 +63,9 @@ class StoryService:
         record.title = story.title
         record.description = story.description
         record.acceptance_criteria = list(story.acceptance_criteria)
+        if source:
+            record.source = source
+            record.external_url = external_url
 
         fingerprint = self._fingerprint(story, analysis)
         latest = self._latest_analysis(db, record) if record.id is not None else None
@@ -121,6 +127,8 @@ class StoryService:
             summaries.append(
                 StorySummaryResponse(
                     story_id=record.story_id,
+                    source=record.source,
+                    external_url=record.external_url,
                     project_id=record.project_id,
                     title=record.title,
                     latest_analysis_version=record.latest_analysis_version,
@@ -137,6 +145,8 @@ class StoryService:
         latest = record.analyses[-1] if record.analyses else None
         return StoryDetailResponse(
             story_id=record.story_id,
+            source=record.source,
+            external_url=record.external_url,
             project_id=record.project_id,
             title=record.title,
             description=record.description,

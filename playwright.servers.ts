@@ -19,6 +19,7 @@ const ROOT = __dirname
 
 export const E2E_API_PORT = 8001
 export const E2E_FRONTEND_PORT = 5174
+export const E2E_FAKE_JIRA_PORT = 8099
 export const E2E_API_BASE = `http://127.0.0.1:${E2E_API_PORT}`
 export const E2E_FRONTEND_URL = `http://127.0.0.1:${E2E_FRONTEND_PORT}`
 
@@ -39,14 +40,31 @@ const backendPython =
 
 export const isolatedWebServers: PlaywrightTestConfig['webServer'] = [
   {
+    // Fake Jira Cloud API so the import flow is tested without a real site.
+    command: `"${backendPython}" e2e/fake_jira.py ${E2E_FAKE_JIRA_PORT}`,
+    cwd: ROOT,
+    url: `http://127.0.0.1:${E2E_FAKE_JIRA_PORT}/`,
+    reuseExistingServer: false,
+    timeout: 30_000,
+  },
+  {
     command: `"${backendPython}" -m uvicorn app.main:app --host 127.0.0.1 --port ${E2E_API_PORT}`,
     cwd: path.join(ROOT, 'backend'),
     url: `${E2E_API_BASE}/health`,
     reuseExistingServer: false,
     timeout: 60_000,
+    // Environment variables override backend/.env, so e2e runs never call a
+    // real LLM or a real Jira even when the developer has configured them.
     env: {
       DATABASE_URL: `sqlite:///${path.join(E2E_DB_DIR, 'e2e.db')}`,
       DEBUG: 'false',
+      LLM_PROVIDER: 'mock',
+      LLM_API_KEY: '',
+      JIRA_BASE_URL: `http://127.0.0.1:${E2E_FAKE_JIRA_PORT}`,
+      JIRA_EMAIL: 'e2e@example.com',
+      JIRA_API_TOKEN: 'e2e-token',
+      JIRA_ACCEPTANCE_CRITERIA_FIELD: '',
+      JIRA_DEFAULT_JQL: 'project = SHOP ORDER BY key',
     },
   },
   {

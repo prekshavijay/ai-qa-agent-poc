@@ -33,6 +33,11 @@ class StoryRecord(Base, TimestampMixin):
     description: Mapped[str] = mapped_column(Text, nullable=False, default="")
     acceptance_criteria: Mapped[List[str]] = mapped_column(JSON, nullable=False, default=list)
     latest_analysis_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Where the story came from: "manual" (typed in) or "jira" (imported).
+    source: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="manual", server_default="manual"
+    )
+    external_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
 
     analyses: Mapped[List["StoryAnalysis"]] = relationship(
         back_populates="story",

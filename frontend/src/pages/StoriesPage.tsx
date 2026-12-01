@@ -161,6 +161,7 @@ export function StoriesPage({ onNavigateToTestCases }: StoriesPageProps) {
                       ) : null}
                     </div>
                     <p className="mt-1 text-xs text-slate-500">
+                      {story.source === 'jira' ? 'Jira · ' : ''}
                       {story.story_id} · v{story.latest_analysis_version} ·{' '}
                       {story.requirement_count} requirements · {story.test_case_count} test cases
                     </p>
@@ -209,6 +210,11 @@ export function StoriesPage({ onNavigateToTestCases }: StoriesPageProps) {
             }
           >
             <p className="text-lg font-semibold text-slate-900">{detail.title}</p>
+            {detail.external_url ? (
+              <a href={detail.external_url} target="_blank" rel="noreferrer" className="text-xs text-sky-700 hover:underline">
+                Open in Jira ↗
+              </a>
+            ) : null}
             <p className="mt-1 text-xs text-slate-500">
               Created {formatDate(detail.created_at)} · updated {formatDate(detail.updated_at)} ·{' '}
               {detail.test_case_count} saved test cases

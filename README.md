@@ -114,6 +114,22 @@ Every analysis is saved. The response's `analysis_version` says which stored ver
 
 When `LLM_PROVIDER` is empty or `mock`, the requirement analysis agent uses that mock. The mock does not call an external model. Extraction rules live in the requirement analysis service and keep a statement only when it is written in the story. The frontend **Requirement Analysis** page submits stories to this endpoint.
 
+## Import stories from Jira
+
+If your stories already exist in Jira, open **Requirement Analysis → Import from Jira** instead of typing them. Search with JQL, tick issues, and **Import and analyze**: each issue becomes a stored story keyed by its Jira key, linked back to the issue, and analyzed. **Open analysis** shows the result and the Refine panel directly. Re-importing an issue stores a new version only if its text changed. Jira is only read.
+
+Configure in `backend/.env`, then restart the backend:
+
+| Variable | Purpose |
+|----------|---------|
+| `JIRA_BASE_URL` | e.g. `https://<site>.atlassian.net` |
+| `JIRA_EMAIL` | Atlassian account email (Jira Cloud). Leave empty for Data Center |
+| `JIRA_API_TOKEN` | Cloud API token, or a Data Center personal access token |
+| `JIRA_ACCEPTANCE_CRITERIA_FIELD` | Optional custom field ID holding acceptance criteria; otherwise the list under an "Acceptance Criteria" heading in the description is used |
+| `JIRA_DEFAULT_JQL` | Search shown by default |
+
+Endpoints: `GET /api/jira/status`, `GET /api/jira/issues?jql=…`, `POST /api/jira/import`.
+
 ## Stories
 
 - `GET /api/stories` lists stored stories with their latest version, requirement count, and test case count.
@@ -218,7 +234,7 @@ npx playwright install chromium  # once
 npm run test:e2e
 ```
 
-Playwright starts its own backend on `:8001` with a temporary database and its own frontend on `:5174`, so you do not need the app running and your `qa_agent.db` is not touched. The backend venv (`backend/.venv`) and `frontend/node_modules` must exist. Ports `8001` and `5174` must be free.
+Playwright starts its own backend on `:8001` with a temporary database, its own frontend on `:5174`, and a fake Jira on `:8099`, so you do not need the app running and your `qa_agent.db` is not touched. The test backend always uses the mock LLM and the fake Jira, even if `backend/.env` configures real ones. The backend venv (`backend/.venv`) and `frontend/node_modules` must exist. Ports `8001`, `5174`, and `8099` must be free.
 
 ## Database notes
 
