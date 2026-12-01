@@ -188,6 +188,20 @@ Similar file names alone never produce a suggestion. `@pytest.mark.<name>` marks
 - A test case can have several mappings. Confirming the same version, script, and test twice returns `409 duplicate_mapping`. If more than one is `mapped`, execution runs only the most recently updated one.
 - If a mapped script is renamed or deleted, the stored path fails re-validation at execution time, and that result is recorded as `blocked`.
 
+## QA reports
+
+The **Reports** page (also linked from each story on the Stories page) shows:
+
+- **Summary:** totals across stories (requirement coverage, approved and automated cases, pass rate) and a table with coverage and the latest run per story.
+- **Story report:** coverage tiles, gaps sorted by severity, the traceability matrix (requirement → test cases → review status → automated → latest result), open questions, and runs.
+- **Run report:** pass rate, the result breakdown, and every result with its requirement, manual or automated, duration, and notes.
+
+Every report downloads as Markdown, and **Print / Save as PDF** prints a clean version (navigation is hidden in print).
+
+- `GET /api/reports/summary`
+- `GET /api/reports/stories/{story_id}` and `…/markdown`
+- `GET /api/reports/runs/{run_id}` and `…/markdown`
+
 ## Automated execution
 
 `POST /api/qa-execution/runs/{run_id}/execute` runs only QA-confirmed mappings with status `mapped`, using local Playwright (`e2e/`) and pytest (`backend/tests/`) commands. Script paths come from stored mappings and are re-validated; the request never supplies a path. Manual-only cases stay `not_run`, so the run remains incomplete until those results are recorded by hand.

@@ -56,11 +56,12 @@ Legend: `[x]` done, `[~]` partly done, `[ ]` not started.
 - [ ] Optional SonarQube / static analysis adapter
 - [ ] Gate status aggregation
 
-## Stage 7 — QA reporting (not started)
+## Stage 7 — QA reporting (in progress)
 
-- [ ] Run / release report generation
-- [ ] Export (Markdown / PDF) and dashboard summary
-- [ ] Traceability: story → cases → results → PR
+- [x] Story and run reports (`/api/reports/...`, Reports page)
+- [~] Release reports: there is no release concept yet; reports are per story and per run
+- [x] Export: Markdown download; PDF through the browser's print view. Dashboard summary across stories
+- [~] Traceability: story → requirements → test cases → approved version → result is built; the PR link waits for Stage 5
 
 ## Planned feature: learn from human decisions (not started)
 

@@ -220,11 +220,12 @@ export const STEPS: WorkflowStep[] = [
     happens: [
       'Counts of passed, failed, blocked, and not_run are recalculated on every result.',
       'Every result points back to the approved version, the test case, the requirement, and the story.',
+      'The Reports page turns this into coverage, gaps, a traceability matrix, and run reports, exportable as Markdown or PDF.',
     ],
-    endpoints: ['GET /api/qa-execution/runs/{id}'],
+    endpoints: ['GET /api/qa-execution/runs/{id}', 'GET /api/reports/stories/{id}', 'GET /api/reports/runs/{id}'],
     stores: ['QaExecutionResult'],
     statuses: { field: 'result status', values: ['not_run', 'passed', 'failed', 'blocked'] },
-    page: { id: 'qa-execution', label: 'QA Execution' },
+    page: { id: 'reports', label: 'Reports' },
   },
 ]
 
@@ -268,8 +269,8 @@ export const PLANNED = [
     text: 'Read a pull request diff, summarise its risk, and suggest which approved test cases to re-run.',
   },
   {
-    title: 'QA reporting',
-    stage: 'Stage 7',
-    text: 'Run and release reports, export, and traceability from story to cases to results to PR.',
+    title: 'Defect drafts',
+    stage: 'Stage 4',
+    text: 'Turn a failed result into a defect draft with steps, expected and actual results, and evidence.',
   },
 ]

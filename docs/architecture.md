@@ -39,7 +39,7 @@ Writing back to Jira, and Git and SonarQube integrations, are not excluded. They
 | 3. Manual QA support | Built (manual runs and results) | `routes/qa_execution.py` → `qa_execution_service` |
 | 4. PR validation | Planned | none |
 | 5. Automated testing | Built (local Playwright and pytest only) | `routes/automation_mapping.py` → `automation_mapping_service`; `routes/qa_execution.py` → `qa_execution_service` → `test_execution_runner` |
-| 6. Final QA reporting | Planned | none |
+| 6. Final QA reporting | Built (story and run reports, summary, Markdown and print/PDF export; PR links wait for Stage 5) | `routes/reports.py` → `report_service`, `report_markdown` |
 
 ## High-level layout
 
@@ -84,6 +84,7 @@ Services:
 - **Test case management** saves generated cases, versions every edit, and records approve, reject, and clarify reviews. For a stored story, it accepts only requirement IDs from the stored analysis version and records that version on each case.
 - **QA execution** creates runs from approved versions, records manual results, and triggers automated execution.
 - **Automation mapping** discovers existing scripts and stores QA-confirmed links between scripts and approved versions.
+- **Reports** (`report_service`) are read-only. A story report traces each requirement of the latest analysis to its test cases, their review status, whether the approved version has a confirmed script, and the latest final result across runs. It derives a coverage state per requirement (none, drafted, approved, passing, failing), totals, and gaps sorted by severity: untested or failing requirements, unapproved cases, cases from an older analysis version, cases pointing at requirements no longer in the analysis. Run reports list each result with its requirement and whether it ran manually or automatically. `report_markdown` renders both as Markdown; PDF comes from the browser's print view.
 - **Test execution runner** (`services/test_execution_runner.py`) launches mapped scripts as local subprocesses and writes evidence. It stays in Services, not Integrations, because it wraps local tools rather than a reusable external API.
 
 Feature rules, such as how discovery matches scripts and endpoint details, are in the README.
@@ -136,7 +137,7 @@ A run becomes `completed` only when no result is `not_run`. Only `mapped` links 
 
 - React + TypeScript + Vite, styled with Tailwind CSS.
 - `src/services/` holds the API clients; `src/pages/`, `src/components/`, `src/hooks/`, and `src/types/` hold the UI.
-- Pages: Home, How it works (animated walkthrough of this data flow), Requirement Analysis, Stories, Test Case Generation, QA Review, QA Execution, Automation Mapping.
+- Pages: Home, How it works (animated walkthrough of this data flow), Requirement Analysis, Stories, Test Case Generation, QA Review, QA Execution, Automation Mapping, Reports.
 - The Vite dev server proxies `/health` and `/api` to the backend.
 
 ## Configuration

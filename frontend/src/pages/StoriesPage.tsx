@@ -13,6 +13,7 @@ import type { StoredAnalysis, StoryDetail, StorySummary } from '../types/stories
 
 type StoriesPageProps = {
   onNavigateToTestCases?: () => void
+  onOpenReport?: (storyId: string) => void
 }
 
 function formatDate(value: string): string {
@@ -24,7 +25,7 @@ function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback
 }
 
-export function StoriesPage({ onNavigateToTestCases }: StoriesPageProps) {
+export function StoriesPage({ onNavigateToTestCases, onOpenReport }: StoriesPageProps) {
   const [stories, setStories] = useState<StorySummary[] | null>(null)
   const [listError, setListError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -210,6 +211,15 @@ export function StoriesPage({ onNavigateToTestCases }: StoriesPageProps) {
             }
           >
             <p className="text-lg font-semibold text-slate-900">{detail.title}</p>
+            {onOpenReport ? (
+              <button
+                type="button"
+                onClick={() => onOpenReport(detail.story_id)}
+                className="mr-3 text-xs text-sky-700 hover:underline"
+              >
+                QA report →
+              </button>
+            ) : null}
             {detail.external_url ? (
               <a href={detail.external_url} target="_blank" rel="noreferrer" className="text-xs text-sky-700 hover:underline">
                 Open in Jira ↗
