@@ -281,6 +281,9 @@ def execute_mapped_test(
             env = {
                 **os.environ,
                 "QA_EXECUTION_OUTPUT_DIR": str(artifact_dir),
+                # playwright.servers.ts starts an isolated backend with this
+                # interpreter, so specs never touch the live database.
+                "QA_BACKEND_PYTHON": sys.executable,
             }
         elif framework == AutomationFramework.PYTEST:
             command = build_pytest_command(

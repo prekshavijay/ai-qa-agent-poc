@@ -23,5 +23,5 @@ export function useRequirementAnalysis() {
     }
   }
 
-  return { result, error, loading, analyze }
+  return { result, error, loading, analyze, setResult }
 }

@@ -46,6 +46,9 @@ class TestCaseRecord(Base, TimestampMixin):
     review_status: Mapped[str] = mapped_column(
         String(32), nullable=False, default="pending_review", index=True
     )
+    # Stored analysis version the case was generated from (None for cases
+    # saved before stories were stored).
+    source_analysis_version: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     # Snapshot of linked analysis IDs for edit-time traceability checks
     linked_requirement_ids: Mapped[List[str]] = mapped_column(
         JSON, nullable=False, default=list

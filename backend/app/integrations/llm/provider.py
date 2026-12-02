@@ -5,6 +5,7 @@ Resolves a concrete client from configuration without hardcoding a vendor.
 Named providers other than mock stay unconfigured until an adapter is registered.
 """
 
+from functools import lru_cache
 from typing import Any, List, Optional
 
 from app.core.config import settings
@@ -15,6 +16,7 @@ from app.integrations.llm.base import (
     LLMNotConfiguredError,
     LLMResponse,
 )
+from app.integrations.llm.anthropic_client import ANTHROPIC_PROVIDER_NAME, AnthropicLLMClient
 from app.integrations.llm.mock import MOCK_PROVIDER_NAME, MockLLMClient
 
 logger = get_logger(__name__)
@@ -43,6 +45,12 @@ class UnconfiguredLLMClient(LLMClient):
         return False
 
 
+@lru_cache(maxsize=1)
+def _anthropic_client() -> AnthropicLLMClient:
+    """One shared client so HTTP connections are reused across requests."""
+    return AnthropicLLMClient()
+
+
 def get_llm_client() -> LLMClient:
     """
     Return an LLM client based on environment configuration.
@@ -57,6 +65,9 @@ def get_llm_client() -> LLMClient:
     if provider in ("", MOCK_PROVIDER_NAME):
         logger.debug("Using deterministic MockLLMClient")
         return MockLLMClient()
+
+    if provider == ANTHROPIC_PROVIDER_NAME:
+        return _anthropic_client()
 
     logger.warning(
         "LLM provider '%s' is set but no adapter is registered yet; "

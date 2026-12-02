@@ -43,7 +43,18 @@ class Settings(BaseSettings):
     llm_api_key: str = Field(default="", alias="LLM_API_KEY")
     llm_base_url: str = Field(default="", alias="LLM_BASE_URL")
     llm_model: str = Field(default="", alias="LLM_MODEL")
-    llm_timeout_seconds: int = Field(default=60, alias="LLM_TIMEOUT_SECONDS")
+    llm_timeout_seconds: int = Field(default=120, alias="LLM_TIMEOUT_SECONDS")
+
+    # Jira (optional). Cloud: email + API token. Data Center: leave JIRA_EMAIL
+    # empty and put a personal access token in JIRA_API_TOKEN.
+    jira_base_url: str = Field(default="", alias="JIRA_BASE_URL")
+    jira_email: str = Field(default="", alias="JIRA_EMAIL")
+    jira_api_token: str = Field(default="", alias="JIRA_API_TOKEN")
+    jira_acceptance_criteria_field: str = Field(default="", alias="JIRA_ACCEPTANCE_CRITERIA_FIELD")
+    jira_default_jql: str = Field(
+        default="issuetype = Story ORDER BY updated DESC", alias="JIRA_DEFAULT_JQL"
+    )
+    jira_timeout_seconds: int = Field(default=30, alias="JIRA_TIMEOUT_SECONDS")
 
     @field_validator("log_level")
     @classmethod

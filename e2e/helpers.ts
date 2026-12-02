@@ -2,6 +2,10 @@ import type { Page, APIRequestContext } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
 
+/** Isolated backend started by playwright.servers.ts; never the live :8000. */
+export const API_BASE = process.env.E2E_API_BASE ?? 'http://127.0.0.1:8001'
+export const FRONTEND_URL = process.env.E2E_FRONTEND_URL ?? 'http://127.0.0.1:5174'
+
 export const ARTIFACTS_DIR = path.join(__dirname, '..', 'artifacts', 'test-execution')
 export const VIDEO_WEBM = path.join(ARTIFACTS_DIR, 'ai-qa-agent-test-run.webm')
 export const VIDEO_MP4 = path.join(ARTIFACTS_DIR, 'ai-qa-agent-test-run.mp4')

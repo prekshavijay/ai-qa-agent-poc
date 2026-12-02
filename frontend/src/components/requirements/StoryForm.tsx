@@ -5,14 +5,17 @@ import type { StoryInput } from '../../types/requirements'
 type StoryFormProps = {
   loading: boolean
   onSubmit: (story: StoryInput) => void
+  initialStory?: StoryInput
 }
 
-export function StoryForm({ loading, onSubmit }: StoryFormProps) {
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
-  const [storyId, setStoryId] = useState('')
-  const [projectId, setProjectId] = useState('')
-  const [criteria, setCriteria] = useState<string[]>([''])
+export function StoryForm({ loading, onSubmit, initialStory }: StoryFormProps) {
+  const [title, setTitle] = useState(initialStory?.title ?? '')
+  const [description, setDescription] = useState(initialStory?.description ?? '')
+  const [storyId, setStoryId] = useState(initialStory?.story_id ?? '')
+  const [projectId, setProjectId] = useState(initialStory?.project_id ?? '')
+  const [criteria, setCriteria] = useState<string[]>(
+    initialStory?.acceptance_criteria.length ? initialStory.acceptance_criteria : [''],
+  )
   const [titleError, setTitleError] = useState<string | null>(null)
 
   function updateCriterion(index: number, value: string) {

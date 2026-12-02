@@ -52,6 +52,7 @@ export type ManagedTestCase = {
   requirement_id: string
   acceptance_criterion_id: string | null
   current_version: number
+  source_analysis_version?: number | null
   review_status: ReviewStatus
   title: string
   objective: string

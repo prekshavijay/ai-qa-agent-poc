@@ -7,9 +7,12 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
 from app.api.routes.automation_mapping import router as automation_mapping_router
+from app.api.routes.jira import router as jira_router
 from app.api.routes.qa_assessment import router as qa_assessment_router
 from app.api.routes.qa_execution import router as qa_execution_router
+from app.api.routes.reports import router as reports_router
 from app.api.routes.requirements import router as requirements_router
+from app.api.routes.stories import router as stories_router
 from app.api.routes.test_case_management import router as test_case_management_router
 from app.api.routes.test_cases import router as test_cases_router
 from app.core.config import settings
@@ -56,6 +59,9 @@ app.include_router(api_router, prefix=settings.api_prefix)
 # Mounted once. The shared api_router is included at both / and /api/v1,
 # so these routers are attached directly to keep /api/... paths stable.
 app.include_router(requirements_router, prefix="/api/requirements")
+app.include_router(stories_router, prefix="/api/stories")
+app.include_router(jira_router, prefix="/api/jira")
+app.include_router(reports_router, prefix="/api/reports")
 app.include_router(test_cases_router, prefix="/api/test-cases")
 app.include_router(
     test_case_management_router, prefix="/api/test-case-management"

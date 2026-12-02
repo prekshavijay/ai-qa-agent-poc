@@ -9,6 +9,15 @@ class LLMNotConfiguredError(RuntimeError):
     """Raised when an LLM provider has not been configured yet."""
 
 
+class LLMProviderError(OSError):
+    """The provider was configured but the call failed (network, timeout,
+    rate limit, server error, refusal, or unusable output).
+
+    It subclasses OSError so agents treat it like an unreachable provider and
+    fall back to their deterministic draft.
+    """
+
+
 @dataclass
 class LLMMessage:
     role: str

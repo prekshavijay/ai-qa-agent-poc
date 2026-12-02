@@ -8,6 +8,12 @@ from app.models.qa_assessment import (
     QaAssessmentReport,
 )
 from app.models.qa_execution import QaExecutionResult, QaExecutionRun
+from app.models.stories import (
+    StoryAnalysis,
+    StoryRecord,
+    StoryRefinement,
+    StoryRequirement,
+)
 from app.models.test_case_management import (
     TestCaseRecord,
     TestCaseReview,
@@ -21,6 +27,10 @@ __all__ = [
     "QaAssessmentReport",
     "QaExecutionResult",
     "QaExecutionRun",
+    "StoryAnalysis",
+    "StoryRecord",
+    "StoryRefinement",
+    "StoryRequirement",
     "TimestampMixin",
     "TestCaseRecord",
     "TestCaseReview",

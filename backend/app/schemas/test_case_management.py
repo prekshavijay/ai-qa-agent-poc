@@ -159,6 +159,7 @@ class ManagedTestCaseResponse(BaseModel):
     requirement_id: str
     acceptance_criterion_id: Optional[str] = None
     current_version: int
+    source_analysis_version: Optional[int] = None
     review_status: ReviewStatus
     title: str
     objective: str

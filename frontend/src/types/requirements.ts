@@ -48,6 +48,8 @@ export type RequirementAnalysisResponse = {
   analysis_status: AnalysisStatus
   provider: string
   provider_note: string
+  /** Stored analysis version; set by the backend when the analysis is saved. */
+  analysis_version?: number | null
 }
 
 export type RequirementAnalysisHealth = {

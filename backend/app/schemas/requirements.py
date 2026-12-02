@@ -100,6 +100,13 @@ class RequirementAnalysisResponse(BaseModel):
     provider_note: str = Field(
         description="States whether a real language model was called."
     )
+    analysis_version: Optional[int] = Field(
+        default=None,
+        description=(
+            "Stored analysis version for this story. Set when the analysis is "
+            "saved; pass it back when saving test cases to link them to it."
+        ),
+    )
 
 
 class RequirementAnalysisHealthResponse(BaseModel):

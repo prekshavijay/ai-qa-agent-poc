@@ -3,6 +3,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execSync } from 'node:child_process'
 import {
+  API_BASE,
+  FRONTEND_URL,
   ARTIFACTS_DIR,
   AUTH_STORY,
   CONSOLE_LOG,
@@ -50,7 +52,7 @@ test('AI QA Agent POC — complete Steps 1–3 E2E with video', async ({ page, r
   // -------------------------------------------------------------------------
   // PHASE 2 — Foundation / health (API + UI)
   // -------------------------------------------------------------------------
-  const health = await apiGet(request, 'http://127.0.0.1:8000/health')
+  const health = await apiGet(request, `${API_BASE}/health`)
   record(
     'GET /health',
     'HTTP 200 with status ok',
@@ -61,7 +63,7 @@ test('AI QA Agent POC — complete Steps 1–3 E2E with video', async ({ page, r
   )
   expect(health.status).toBe(200)
 
-  const healthV1 = await apiGet(request, 'http://127.0.0.1:8000/api/v1/health')
+  const healthV1 = await apiGet(request, `${API_BASE}/api/v1/health`)
   record(
     'GET /api/v1/health',
     'HTTP 200 with status ok',
@@ -72,7 +74,7 @@ test('AI QA Agent POC — complete Steps 1–3 E2E with video', async ({ page, r
   )
   expect(healthV1.status).toBe(200)
 
-  const reqHealth = await apiGet(request, 'http://127.0.0.1:8000/api/requirements/health')
+  const reqHealth = await apiGet(request, `${API_BASE}/api/requirements/health`)
   record(
     'GET /api/requirements/health',
     'HTTP 200, mock provider active',
@@ -84,7 +86,7 @@ test('AI QA Agent POC — complete Steps 1–3 E2E with video', async ({ page, r
   )
   expect(reqHealth.status).toBe(200)
 
-  const tcHealth = await apiGet(request, 'http://127.0.0.1:8000/api/test-cases/health')
+  const tcHealth = await apiGet(request, `${API_BASE}/api/test-cases/health`)
   record(
     'GET /api/test-cases/health',
     'HTTP 200, mock provider active',
@@ -145,7 +147,7 @@ test('AI QA Agent POC — complete Steps 1–3 E2E with video', async ({ page, r
 
   const analyzeApi = await apiPost(
     request,
-    'http://127.0.0.1:8000/api/requirements/analyze',
+    `${API_BASE}/api/requirements/analyze`,
     {
       story_id: AUTH_STORY.storyId,
       project_id: AUTH_STORY.projectId,
@@ -304,7 +306,7 @@ test('AI QA Agent POC — complete Steps 1–3 E2E with video', async ({ page, r
 
   const generation = await apiPost(
     request,
-    'http://127.0.0.1:8000/api/test-cases/generate',
+    `${API_BASE}/api/test-cases/generate`,
     analysis,
   )
   const gen = generation.body as {
@@ -427,7 +429,7 @@ test('AI QA Agent POC — complete Steps 1–3 E2E with video', async ({ page, r
   // -------------------------------------------------------------------------
   // PHASE 5 — Negative / validation API + graceful UI behavior
   // -------------------------------------------------------------------------
-  const emptyTitleApi = await apiPost(request, 'http://127.0.0.1:8000/api/requirements/analyze', {
+  const emptyTitleApi = await apiPost(request, `${API_BASE}/api/requirements/analyze`, {
     title: '   ',
     description: 'x',
     acceptance_criteria: [],
@@ -439,7 +441,7 @@ test('AI QA Agent POC — complete Steps 1–3 E2E with video', async ({ page, r
     emptyTitleApi.status === 422 ? 'PASS' : 'FAIL',
   )
 
-  const emptyReqs = await apiPost(request, 'http://127.0.0.1:8000/api/test-cases/generate', {
+  const emptyReqs = await apiPost(request, `${API_BASE}/api/test-cases/generate`, {
     story_id: 'STORY-EMPTY',
     story_summary: "'Export invoices' does not include a description.",
     functional_requirements: [],
@@ -467,7 +469,7 @@ test('AI QA Agent POC — complete Steps 1–3 E2E with video', async ({ page, r
 
   const invalidGenerate = await apiPost(
     request,
-    'http://127.0.0.1:8000/api/test-cases/generate',
+    `${API_BASE}/api/test-cases/generate`,
     { story_id: 'STORY-X' },
   )
   record(
@@ -479,7 +481,7 @@ test('AI QA Agent POC — complete Steps 1–3 E2E with video', async ({ page, r
 
   const ambiguousGen = await apiPost(
     request,
-    'http://127.0.0.1:8000/api/test-cases/generate',
+    `${API_BASE}/api/test-cases/generate`,
     {
       story_id: 'STORY-AMB',
       story_summary: 'Improve search: Search should be fast and user-friendly.',
@@ -661,7 +663,7 @@ test.afterAll(async () => {
 
 **Scope:** Steps 1, 2, and 3 only (foundation, requirement analysis, test case generation)  
 **Date:** ${new Date().toISOString()}  
-**Environment:** Backend \`http://127.0.0.1:8000\`, Frontend \`http://127.0.0.1:5173\`  
+**Environment:** Backend \`${API_BASE}\`, Frontend \`${FRONTEND_URL}\`  
 **LLM provider:** Deterministic mock (no external model)  
 **Automation:** Playwright Chromium (headed, video on)
 

@@ -1,9 +1,12 @@
 import { defineConfig, devices } from '@playwright/test'
 import path from 'node:path'
+import { E2E_FRONTEND_URL, isolatedGlobalTeardown, isolatedWebServers } from './playwright.servers'
 
 const ARTIFACTS = path.join(__dirname, 'artifacts', 'test-execution')
 
 export default defineConfig({
+  webServer: isolatedWebServers,
+  globalTeardown: isolatedGlobalTeardown,
   testDir: './e2e',
   testIgnore: ['**/_mapping_fixtures/**'],
   fullyParallel: false,
@@ -12,7 +15,7 @@ export default defineConfig({
   expect: { timeout: 30_000 },
   reporter: [['list'], ['json', { outputFile: path.join(ARTIFACTS, 'playwright-results.json') }]],
   use: {
-    baseURL: 'http://127.0.0.1:5173',
+    baseURL: E2E_FRONTEND_URL,
     headless: false,
     viewport: { width: 1440, height: 900 },
     actionTimeout: 15_000,
