@@ -1,7 +1,7 @@
 # AI QA Agent POC — End-to-End Test Report
 
 **Scope:** Steps 1, 2, and 3 only (foundation, requirement analysis, test case generation)  
-**Date:** 2026-11-30T08:09:34.544Z  
+**Date:** 2026-11-30T08:20:00.446Z  
 **Environment:** Backend `http://127.0.0.1:8000`, Frontend `http://127.0.0.1:5173`  
 **LLM provider:** Deterministic mock (no external model)  
 **Automation:** Playwright Chromium (headed, video on)

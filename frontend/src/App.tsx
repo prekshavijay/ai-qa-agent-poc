@@ -3,6 +3,7 @@ import { AppHeader } from './components/layout/AppHeader'
 import type { PageId } from './components/layout/AppHeader'
 import { HomePage } from './pages/HomePage'
 import { AutomationMappingPage } from './pages/AutomationMappingPage'
+import { FinalQaReportPage } from './pages/FinalQaReportPage'
 import { QaExecutionPage } from './pages/QaExecutionPage'
 import { QaReviewPage } from './pages/QaReviewPage'
 import { RequirementAnalysisPage } from './pages/RequirementAnalysisPage'
@@ -24,6 +25,7 @@ function App() {
       {page === 'qa-review' ? <QaReviewPage /> : null}
       {page === 'qa-execution' ? <QaExecutionPage /> : null}
       {page === 'automation-mapping' ? <AutomationMappingPage /> : null}
+      {page === 'final-qa-report' ? <FinalQaReportPage /> : null}
     </div>
   )
 }

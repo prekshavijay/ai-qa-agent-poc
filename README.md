@@ -119,7 +119,7 @@ Generation consumes the requirement analysis output only — it does not re-anal
 
 `POST /api/qa-execution/runs/{run_id}/results` records a manual result and recalculates passed, failed, blocked, and not-run counts. The run stays incomplete while any case is `not_run`, and becomes `completed` only when every case is `passed`, `failed`, or `blocked`.
 
-`GET /api/qa-execution/health` reports that automated browser and API execution is not implemented yet. The frontend **QA Execution** page lists runs and records results by hand.
+`GET /api/qa-execution/health` reports local automated execution availability. The frontend **QA Execution** page lists runs, records manual results, and can execute confirmed mapped scripts.
 
 ## Automation mapping
 
@@ -135,6 +135,12 @@ Evidence is written under `artifacts/qa-execution/{run_id}/{test_case_id}/` and 
 
 - `GET /api/qa-execution/runs/{run_id}/results/{test_case_id}/artifacts`
 - `GET /api/qa-execution/runs/{run_id}/results/{test_case_id}/artifacts/{artifact_name}`
+
+## Final QA assessment
+
+`POST /api/qa-assessment/stories/{story_id}/generate` creates an immutable Final QA Assessment snapshot from approved test cases, automation mappings, and recorded manual/automated execution evidence. Final status is deterministic (`qa-assessment-rules-v1`: FAIL > BLOCKED > INCOMPLETE > PASS) and is never invented by an LLM.
+
+`GET /api/qa-assessment/stories/{story_id}` lists prior reports. `GET /api/qa-assessment/reports/{assessment_id}` returns one snapshot. The frontend **Final QA Report** page generates assessments and inspects history.
 
 ## Verify health
 
@@ -168,9 +174,10 @@ pytest
 
 ## What is intentionally not included yet
 
-- AI agents and prompts
-- Jira / Git / SonarQube integrations
-- Automated Playwright execution and AI-generated test scripts
+- Jira / Azure / Git / SonarQube integrations
+- PR webhooks and automatic PR merging
+- AI-generated test scripts and autonomous bug fixing
+- Auto-approval of test cases or assessments
 - Alembic migrations (planned for Stage 2)
 - Authentication
 

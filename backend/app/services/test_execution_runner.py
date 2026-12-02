@@ -155,6 +155,23 @@ def resolve_evidence_file(
     return candidate
 
 
+def list_artifact_names(
+    run_id: str,
+    test_case_id: str,
+    *,
+    project_root: Optional[Path] = None,
+) -> List[str]:
+    """Return safe basename-only artifact files for a case, if the folder exists."""
+    directory = case_artifact_dir(run_id, test_case_id, project_root=project_root)
+    if not directory.is_dir():
+        return []
+    names: List[str] = []
+    for path in sorted(directory.iterdir()):
+        if path.is_file() and _SAFE_ARTIFACT_NAME.match(path.name):
+            names.append(path.name)
+    return names
+
+
 def build_playwright_command(
     *,
     script_path: str,
