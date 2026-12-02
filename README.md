@@ -164,7 +164,7 @@ Generation consumes the requirement analysis output only — it does not re-anal
 
 `POST /api/qa-execution/runs/{run_id}/results` records a manual result and recalculates passed, failed, blocked, and not-run counts. The run stays incomplete while any case is `not_run`, and becomes `completed` only when every case is `passed`, `failed`, or `blocked`.
 
-`GET /api/qa-execution/health` reports the execution service status. The frontend **QA Execution** page lists runs and records results by hand. Automated execution is described below.
+`GET /api/qa-execution/health` reports local automated execution availability. The frontend **QA Execution** page lists runs, records manual results, and can execute confirmed mapped scripts. Automated execution is described below.
 
 ## Automation mapping
 
@@ -214,6 +214,12 @@ Evidence is written under `artifacts/qa-execution/{run_id}/{test_case_id}/` and 
 `artifact_name` may contain only letters, digits, `.`, `_`, and `-`, and must resolve to a file inside that case's evidence folder. Anything else, including `..`, is rejected with `invalid_artifact_name`. Evidence is never deleted automatically and has no size limit.
 
 A second execute call for a run that is already executing returns `409 execution_in_progress`.
+
+## Final QA assessment
+
+`POST /api/qa-assessment/stories/{story_id}/generate` creates an immutable Final QA Assessment snapshot from approved test cases, automation mappings, and recorded manual/automated execution evidence. Final status is deterministic (`qa-assessment-rules-v1`: FAIL > BLOCKED > INCOMPLETE > PASS) and is never invented by an LLM.
+
+`GET /api/qa-assessment/stories/{story_id}` lists prior reports. `GET /api/qa-assessment/reports/{assessment_id}` returns one snapshot. The frontend **Final QA Report** page generates assessments and inspects history.
 
 ## Verify health
 
@@ -270,9 +276,10 @@ alembic revision --autogenerate -m "describe the change"
 
 ## What is intentionally not included yet
 
-- Jira / Git / SonarQube integrations
-- PR validation and QA reporting
-- AI-generated test scripts
+- Azure / Git / SonarQube integrations (Jira import is built and read-only)
+- PR validation, PR webhooks and automatic PR merging
+- AI-generated test scripts and autonomous bug fixing
+- Auto-approval of test cases or assessments
 - Authentication. Run the backend on `127.0.0.1` only (see [Constraints and known risks](docs/architecture.md#constraints-and-known-risks))
 
 See [docs/development-roadmap.md](docs/development-roadmap.md) for the staged plan.

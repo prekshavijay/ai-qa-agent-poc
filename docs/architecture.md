@@ -74,6 +74,8 @@ Paths in this table are relative to `backend/`.
 
 An agent asks its service for a deterministic draft, sends the input and draft to the LLM, and has the service check the reply against the draft. If the reply fails that check, or the provider is not configured or cannot be reached, the agent returns the draft and records why. Only requirement analysis and test case generation use agents. All other routes call services directly.
 
+The **Final QA assessment** service (`qa_assessment_service`, rules in `qa_assessment_rules`) consolidates recorded requirement, manual, and automated evidence into immutable report snapshots using deterministic rules (`qa-assessment-rules-v1`: FAIL > BLOCKED > INCOMPLETE > PASS). It never invents results or lets narrative text override the final status.
+
 Services:
 
 - **Requirement analysis** extracts requirements from a story. It keeps only statements written in the story.

@@ -4,6 +4,7 @@ import type { PageId } from './components/layout/AppHeader'
 import { HomePage } from './pages/HomePage'
 import { HowItWorksPage } from './pages/HowItWorksPage'
 import { AutomationMappingPage } from './pages/AutomationMappingPage'
+import { FinalQaReportPage } from './pages/FinalQaReportPage'
 import { QaExecutionPage } from './pages/QaExecutionPage'
 import { QaReviewPage } from './pages/QaReviewPage'
 import { ReportsPage } from './pages/ReportsPage'
@@ -45,6 +46,7 @@ function App() {
       {page === 'qa-execution' ? <QaExecutionPage /> : null}
       {page === 'automation-mapping' ? <AutomationMappingPage /> : null}
       {page === 'reports' ? <ReportsPage key={reportStoryId ?? 'summary'} initialStoryId={reportStoryId} /> : null}
+      {page === 'final-qa-report' ? <FinalQaReportPage /> : null}
     </div>
   )
 }
