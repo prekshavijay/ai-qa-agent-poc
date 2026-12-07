@@ -34,6 +34,11 @@ export function useTestCaseGeneration() {
     setError(null)
   }
 
+  function loadResult(next: TestCaseGenerationResponse) {
+    setResult(next)
+    setError(null)
+  }
+
   async function generate(fromAnalysis?: RequirementAnalysisResponse) {
     const payload = fromAnalysis ?? analysis
     if (!payload) {
@@ -65,5 +70,6 @@ export function useTestCaseGeneration() {
     analyze,
     generate,
     loadAnalysis,
+    loadResult,
   }
 }

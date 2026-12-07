@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { AnalysisResults } from '../components/requirements/AnalysisResults'
 import { StatusBadge } from '../components/requirements/StatusBadge'
 import { SectionCard } from '../components/ui/SectionCard'
-import { storeAnalysis } from '../services/analysisHandoff'
+import { storeAnalysis, storeQaReviewStoryId } from '../services/analysisHandoff'
 import {
   deleteStory,
   fetchStories,
@@ -13,6 +13,7 @@ import type { StoredAnalysis, StoryDetail, StorySummary } from '../types/stories
 
 type StoriesPageProps = {
   onNavigateToTestCases?: () => void
+  onNavigateToQaReview?: (storyId: string) => void
   onOpenReport?: (storyId: string) => void
 }
 
@@ -25,7 +26,11 @@ function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback
 }
 
-export function StoriesPage({ onNavigateToTestCases, onOpenReport }: StoriesPageProps) {
+export function StoriesPage({
+  onNavigateToTestCases,
+  onNavigateToQaReview,
+  onOpenReport,
+}: StoriesPageProps) {
   const [stories, setStories] = useState<StorySummary[] | null>(null)
   const [listError, setListError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -278,11 +283,26 @@ export function StoriesPage({ onNavigateToTestCases, onOpenReport }: StoriesPage
             </SectionCard>
             <AnalysisResults
               analysis={version.analysis}
+              generateLabel={
+                detail && detail.test_case_count > 0
+                  ? 'View Test Cases'
+                  : 'Generate Test Cases'
+              }
               onGenerateTestCases={
                 onNavigateToTestCases
                   ? () => {
-                      storeAnalysis(version.analysis)
+                      storeAnalysis(version.analysis, {
+                        viewExisting: Boolean(detail && detail.test_case_count > 0),
+                      })
                       onNavigateToTestCases()
+                    }
+                  : undefined
+              }
+              onQaReview={
+                detail && detail.test_case_count > 0 && onNavigateToQaReview
+                  ? () => {
+                      storeQaReviewStoryId(detail.story_id)
+                      onNavigateToQaReview(detail.story_id)
                     }
                   : undefined
               }

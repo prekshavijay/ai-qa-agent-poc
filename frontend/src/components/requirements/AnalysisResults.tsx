@@ -9,6 +9,8 @@ import type {
 type AnalysisResultsProps = {
   analysis: RequirementAnalysisResponse
   onGenerateTestCases?: () => void
+  generateLabel?: string
+  onQaReview?: () => void
 }
 
 
@@ -53,6 +55,8 @@ function RequirementItems({
 export function AnalysisResults({
   analysis,
   onGenerateTestCases,
+  generateLabel = 'Generate Test Cases',
+  onQaReview,
 }: AnalysisResultsProps) {
   return (
     <div className="space-y-4">
@@ -68,14 +72,27 @@ export function AnalysisResults({
         {analysis.provider_note}
       </p>
 
-      {onGenerateTestCases ? (
-        <button
-          type="button"
-          onClick={onGenerateTestCases}
-          className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-        >
-          Generate Test Cases
-        </button>
+      {onGenerateTestCases || onQaReview ? (
+        <div className="flex flex-wrap gap-2">
+          {onGenerateTestCases ? (
+            <button
+              type="button"
+              onClick={onGenerateTestCases}
+              className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+            >
+              {generateLabel}
+            </button>
+          ) : null}
+          {onQaReview ? (
+            <button
+              type="button"
+              onClick={onQaReview}
+              className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50"
+            >
+              QA Review Test Cases
+            </button>
+          ) : null}
+        </div>
       ) : null}
 
 

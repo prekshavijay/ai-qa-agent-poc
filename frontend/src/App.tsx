@@ -33,6 +33,7 @@ function App() {
       {page === 'stories' ? (
         <StoriesPage
           onNavigateToTestCases={() => setPage('test-cases')}
+          onNavigateToQaReview={() => setPage('qa-review')}
           onOpenReport={(storyId) => {
             setReportStoryId(storyId)
             setPage('reports')

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ReviewStatusBadge } from '../components/qaReview/ReviewStatusBadge'
-import { SectionCard } from '../components/ui/SectionCard'
+import { Modal } from '../components/ui/Modal'
 import { formatToken } from '../components/requirements/StatusBadge'
+import { consumeQaReviewStoryId } from '../services/analysisHandoff'
 import {
   ApiRequestError,
   approveTestCase,
@@ -33,6 +34,7 @@ type PanelMode =
   | 'edit'
   | 'versions'
   | 'reviews'
+  | 'approve'
   | 'reject'
   | 'clarify'
   | null
@@ -168,6 +170,15 @@ export function QaReviewPage() {
     }
   }, [])
 
+  useEffect(() => {
+    const handedOff = consumeQaReviewStoryId()
+    if (!handedOff) {
+      return
+    }
+    setStoryId(handedOff)
+    void refreshStory(handedOff)
+  }, [refreshStory])
+
   const filteredCases = useMemo(() => {
     if (!summary) {
       return []
@@ -185,6 +196,10 @@ export function QaReviewPage() {
       return true
     })
   }, [summary, statusFilter, priorityFilter, typeFilter])
+
+  const closePanel = useCallback(() => {
+    setPanel(null)
+  }, [])
 
   function openPanel(testCase: ManagedTestCase, mode: PanelMode) {
     setSelected(testCase)
@@ -216,11 +231,8 @@ export function QaReviewPage() {
     }
   }
 
-  async function handleApprove(testCase: ManagedTestCase) {
-    const confirmed = window.confirm(
-      `Approve ${testCase.test_case_id} (version ${testCase.current_version})?`,
-    )
-    if (!confirmed) {
+  async function handleApprove() {
+    if (!selected) {
       return
     }
     setActionBusy(true)
@@ -228,13 +240,16 @@ export function QaReviewPage() {
     setSuccess(null)
     try {
       await approveTestCase(
-        testCase.test_case_id,
-        { reviewer_id: reviewerId.trim() || null, comments: actionComments.trim() || null },
-        testCase.story_id,
+        selected.test_case_id,
+        {
+          reviewer_id: reviewerId.trim() || null,
+          comments: actionComments.trim() || null,
+        },
+        selected.story_id,
       )
-      setSuccess(`${testCase.test_case_id} approved.`)
+      setSuccess(`${selected.test_case_id} approved.`)
       setPanel(null)
-      await refreshStory(testCase.story_id)
+      await refreshStory(selected.story_id)
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : 'Approval failed.')
     } finally {
@@ -488,7 +503,7 @@ export function QaReviewPage() {
                             actionBusy ||
                             testCase.review_status !== 'pending_review'
                           }
-                          onClick={() => handleApprove(testCase)}
+                          onClick={() => openPanel(testCase, 'approve')}
                         />
                         <ActionButton
                           label="Reject"
@@ -537,10 +552,7 @@ export function QaReviewPage() {
       )}
 
       {selected && panel === 'details' ? (
-        <DetailPanel
-          testCase={selected}
-          onClose={() => setPanel(null)}
-        />
+        <DetailPanel testCase={selected} onClose={closePanel} />
       ) : null}
 
       {selected && panel === 'edit' && editForm ? (
@@ -549,8 +561,22 @@ export function QaReviewPage() {
           form={editForm}
           busy={actionBusy}
           onChange={setEditForm}
-          onCancel={() => setPanel(null)}
+          onCancel={closePanel}
           onSave={handleSaveEdit}
+        />
+      ) : null}
+
+      {selected && panel === 'approve' ? (
+        <CommentActionPanel
+          title={`Approve ${selected.test_case_id}`}
+          description={`Confirm approval for version ${selected.current_version}. Optional comments are saved with the review.`}
+          submitLabel="Confirm approve"
+          comments={actionComments}
+          commentsRequired={false}
+          busy={actionBusy}
+          onCommentsChange={setActionComments}
+          onCancel={closePanel}
+          onSubmit={handleApprove}
         />
       ) : null}
 
@@ -559,9 +585,10 @@ export function QaReviewPage() {
           title={`Reject ${selected.test_case_id}`}
           submitLabel="Confirm reject"
           comments={actionComments}
+          commentsRequired
           busy={actionBusy}
           onCommentsChange={setActionComments}
-          onCancel={() => setPanel(null)}
+          onCancel={closePanel}
           onSubmit={handleReject}
         />
       ) : null}
@@ -571,9 +598,10 @@ export function QaReviewPage() {
           title={`Request clarification for ${selected.test_case_id}`}
           submitLabel="Submit clarification request"
           comments={actionComments}
+          commentsRequired
           busy={actionBusy}
           onCommentsChange={setActionComments}
-          onCancel={() => setPanel(null)}
+          onCancel={closePanel}
           onSubmit={handleClarify}
         />
       ) : null}
@@ -581,50 +609,60 @@ export function QaReviewPage() {
       {selected && panel === 'versions' ? (
         <HistoryPanel
           title={`Version history · ${selected.test_case_id}`}
-          onClose={() => setPanel(null)}
+          onClose={closePanel}
         >
-          {versions.map((version) => (
-            <div
-              key={version.version_number}
-              className="rounded-md border border-slate-200 p-3 text-sm"
-            >
-              <p className="font-medium text-slate-800">
-                Version {version.version_number}
-                {version.is_original ? ' · original' : ''}
-                {version.is_approved_snapshot ? ' · approved snapshot' : ''}
-              </p>
-              <p className="mt-1 text-slate-600">{version.title}</p>
-              <p className="mt-1 text-xs text-slate-500">
-                {version.test_type} · {version.priority} ·{' '}
-                {formatToken(version.automation_suitability)}
-              </p>
-            </div>
-          ))}
+          {versions.length === 0 ? (
+            <p className="text-sm text-slate-500">No versions recorded yet.</p>
+          ) : (
+            versions.map((version) => (
+              <div
+                key={version.version_number}
+                className="rounded-md border border-slate-200 p-3 text-sm"
+              >
+                <p className="font-medium text-slate-800">
+                  Version {version.version_number}
+                  {version.is_original ? ' · original' : ''}
+                  {version.is_approved_snapshot ? ' · approved snapshot' : ''}
+                </p>
+                <p className="mt-1 text-slate-600">{version.title}</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {version.test_type} · {version.priority} ·{' '}
+                  {formatToken(version.automation_suitability)}
+                </p>
+              </div>
+            ))
+          )}
         </HistoryPanel>
       ) : null}
 
       {selected && panel === 'reviews' ? (
         <HistoryPanel
           title={`Review history · ${selected.test_case_id}`}
-          onClose={() => setPanel(null)}
+          onClose={closePanel}
         >
-          {reviews.map((review, index) => (
-            <div
-              key={`${review.review_action}-${review.created_at}-${index}`}
-              className="rounded-md border border-slate-200 p-3 text-sm"
-            >
-              <p className="font-medium text-slate-800">
-                {formatToken(review.review_action)} · v{review.version_number}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                {review.reviewer_id ? `Reviewer: ${review.reviewer_id}` : 'No reviewer ID'}{' '}
-                · {new Date(review.created_at).toLocaleString()}
-              </p>
-              {review.comments ? (
-                <p className="mt-2 text-slate-600">{review.comments}</p>
-              ) : null}
-            </div>
-          ))}
+          {reviews.length === 0 ? (
+            <p className="text-sm text-slate-500">No reviews recorded yet.</p>
+          ) : (
+            reviews.map((review, index) => (
+              <div
+                key={`${review.review_action}-${review.created_at}-${index}`}
+                className="rounded-md border border-slate-200 p-3 text-sm"
+              >
+                <p className="font-medium text-slate-800">
+                  {formatToken(review.review_action)} · v{review.version_number}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {review.reviewer_id
+                    ? `Reviewer: ${review.reviewer_id}`
+                    : 'No reviewer ID'}{' '}
+                  · {new Date(review.created_at).toLocaleString()}
+                </p>
+                {review.comments ? (
+                  <p className="mt-2 text-slate-600">{review.comments}</p>
+                ) : null}
+              </div>
+            ))
+          )}
         </HistoryPanel>
       ) : null}
     </main>
@@ -698,18 +736,7 @@ function DetailPanel({
   onClose: () => void
 }) {
   return (
-    <SectionCard
-      title={`${testCase.test_case_id} · details`}
-      action={
-        <button
-          type="button"
-          onClick={onClose}
-          className="text-sm text-slate-600 hover:text-slate-900"
-        >
-          Close
-        </button>
-      }
-    >
+    <Modal title={`${testCase.test_case_id} · details`} onClose={onClose} size="xl">
       <div className="space-y-3 text-sm text-slate-700">
         <p>
           <span className="font-medium">Title:</span> {testCase.title}
@@ -748,7 +775,7 @@ function DetailPanel({
           </div>
         ) : null}
       </div>
-    </SectionCard>
+    </Modal>
   )
 }
 
@@ -768,16 +795,28 @@ function EditPanel({
   onSave: () => void
 }) {
   return (
-    <SectionCard
+    <Modal
       title={`Edit ${testCase.test_case_id}`}
-      action={
-        <button
-          type="button"
-          onClick={onCancel}
-          className="text-sm text-slate-600 hover:text-slate-900"
-        >
-          Cancel
-        </button>
+      onClose={onCancel}
+      size="xl"
+      footer={
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onSave}
+            className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:bg-slate-400"
+          >
+            {busy ? 'Saving…' : 'Save changes'}
+          </button>
+        </div>
       }
     >
       <div className="grid gap-3">
@@ -803,7 +842,9 @@ function EditPanel({
           <SelectField
             label="Priority"
             value={form.priority}
-            options={PRIORITY_OPTIONS.filter((item) => item !== 'all') as TestPriority[]}
+            options={
+              PRIORITY_OPTIONS.filter((item) => item !== 'all') as TestPriority[]
+            }
             onChange={(priority) =>
               onChange({ ...form, priority: priority as TestPriority })
             }
@@ -811,11 +852,13 @@ function EditPanel({
           <SelectField
             label="Automation suitability"
             value={form.automation_suitability}
-            options={[
-              'suitable',
-              'partially_suitable',
-              'manual_only',
-            ] as AutomationSuitability[]}
+            options={
+              [
+                'suitable',
+                'partially_suitable',
+                'manual_only',
+              ] as AutomationSuitability[]
+            }
             onChange={(automation_suitability) =>
               onChange({
                 ...form,
@@ -872,63 +915,70 @@ function EditPanel({
             </div>
           ))}
         </div>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onSave}
-          className="justify-self-start rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:bg-slate-400"
-        >
-          {busy ? 'Saving…' : 'Save changes'}
-        </button>
       </div>
-    </SectionCard>
+    </Modal>
   )
 }
 
 function CommentActionPanel({
   title,
+  description,
   submitLabel,
   comments,
+  commentsRequired = true,
   busy,
   onCommentsChange,
   onCancel,
   onSubmit,
 }: {
   title: string
+  description?: string
   submitLabel: string
   comments: string
+  commentsRequired?: boolean
   busy: boolean
   onCommentsChange: (value: string) => void
   onCancel: () => void
   onSubmit: () => void
 }) {
   return (
-    <SectionCard
+    <Modal
       title={title}
-      action={
-        <button
-          type="button"
-          onClick={onCancel}
-          className="text-sm text-slate-600 hover:text-slate-900"
-        >
-          Cancel
-        </button>
+      onClose={onCancel}
+      size="md"
+      footer={
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onSubmit}
+            className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:bg-slate-400"
+          >
+            {busy ? 'Submitting…' : submitLabel}
+          </button>
+        </div>
       }
     >
+      {description ? (
+        <p className="mb-3 text-sm text-slate-600">{description}</p>
+      ) : null}
       <TextAreaField
-        label="Reviewer comments (required)"
+        label={
+          commentsRequired
+            ? 'Reviewer comments (required)'
+            : 'Reviewer comments (optional)'
+        }
         value={comments}
         onChange={onCommentsChange}
       />
-      <button
-        type="button"
-        disabled={busy}
-        onClick={onSubmit}
-        className="mt-3 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:bg-slate-400"
-      >
-        {busy ? 'Submitting…' : submitLabel}
-      </button>
-    </SectionCard>
+    </Modal>
   )
 }
 
@@ -942,20 +992,9 @@ function HistoryPanel({
   children: ReactNode
 }) {
   return (
-    <SectionCard
-      title={title}
-      action={
-        <button
-          type="button"
-          onClick={onClose}
-          className="text-sm text-slate-600 hover:text-slate-900"
-        >
-          Close
-        </button>
-      }
-    >
+    <Modal title={title} onClose={onClose} size="lg">
       <div className="space-y-3">{children}</div>
-    </SectionCard>
+    </Modal>
   )
 }
 
